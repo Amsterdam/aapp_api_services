@@ -3,6 +3,7 @@ from django.urls import path
 from core.urls import get_admin_paths, get_swagger_paths
 from modules.views.module_views import AppReleaseListView, ReleaseDetailView
 from modules.views.theme_views import MijnAmsterdamThemesView
+from modules.views.search_views import SearchStartView
 
 BASE_PATH = "modules/api/v1"
 BASE_PATH_ADMIN = "modules/admin"
@@ -23,6 +24,11 @@ urlpatterns = [
         MijnAmsterdamThemesView.as_view(),
         name="modules-themes-list",
     ),
+    # path(
+    #     BASE_PATH + "/search",
+    #     SearchStartView.as_view(),
+    #     name="modules-search",
+    # ),
 ]
 
 urlpatterns += get_swagger_paths(BASE_PATH)
