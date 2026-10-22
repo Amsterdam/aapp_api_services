@@ -24,11 +24,7 @@ urlpatterns = [
         MijnAmsterdamThemesView.as_view(),
         name="modules-themes-list",
     ),
-    # path(
-    #     BASE_PATH + "/search",
-    #     SearchStartView.as_view(),
-    #     name="modules-search",
-    # ),
+    
 ]
 
 urlpatterns += get_swagger_paths(BASE_PATH)
