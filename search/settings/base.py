@@ -1,4 +1,5 @@
 from core.settings.base import *  
+import os
 
 INSTALLED_APPS += [
     "search.apps.SearchConfig",
@@ -14,3 +15,7 @@ LOGGING["loggers"]["search"] = {
     "handlers": ["console"],
     "propagate": False,
 }
+# ENGINE_KEY = os.environ.get("ENGINE_KEY")
+# SWIFTYPE_URL = os.environ.get("SWIFTYPE_URL")
+SWIFTYPE_URL = "https://search-api.swiftype.com/api/v1/public/engines/search.json"
+ENGINE_KEY = "zw32MDuzZjzNC8VutizD"

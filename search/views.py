@@ -12,10 +12,9 @@ from rest_framework.response import Response
 
 from core.utils.openapi_utils import extend_schema_for_api_key
 
-
 logger = logging.getLogger(__name__)
-SWIFTYPE_URL= "https://search-api.swiftype.com/api/v1/public/engines/search.json"
-ENGINE_KEY = "zw32MDuzZjzNC8VutizD"
+SWIFTYPE_URL= settings.SWIFTYPE_URL
+ENGINE_KEY =  settings.ENGINE_KEY
 
 @extend_schema_for_api_key()
 class SearchStartView(generics.GenericAPIView):
