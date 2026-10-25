@@ -113,6 +113,10 @@ COPY image /app/image
 FROM runtime AS app-waste
 COPY waste /app/waste
 
+### Search stages
+FROM runtime AS app-search
+COPY search /app/search
+
 ### Survey stages
 FROM runtime AS app-survey
 COPY survey /app/survey
