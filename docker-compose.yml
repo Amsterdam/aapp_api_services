@@ -107,6 +107,7 @@ services:
       - ./image:/app/image
       - ./modules:/app/modules
       - ./notification:/app/notification
+      - ./search:/app/search
       - ./waste:/app/waste
       - ./survey:/app/survey
       - ./pyproject.toml:/app/pyproject.toml
