@@ -1,11 +1,12 @@
 """
 Pydantic models for the Swiftype Site Search API response.
  
-Derived from real captured API responses (search/tests/fixtures/).
-Purpose: validate the external Swiftype structure at the system boundary,
-so the rest of the app works with typed Python objects instead of raw dicts.
- 
-Step 1: validated against swiftype_paspoort.json only.
+Derived from actual API responses that were captured (search/tests/fixtures/).
+Goal: validate the external Swiftype structure at the system boundary,
+resulting in typed Python objects to use in the application, rather than raw JSON.
+
+
+Validated against swiftype_paspoort.json.
 """
  
 from datetime import datetime
@@ -15,7 +16,8 @@ from pydantic import BaseModel, Field
  
 class Highlight(BaseModel):
     """Highlighted snippets per field. Not every field is highlighted for
-    every record, so all fields are optional."""
+    every record, so all fields are optional"""
+
     title: str | None = None
     sections: str | None = None
     description: str | None = None
@@ -42,7 +44,7 @@ class Record(BaseModel):
     updated_at: datetime | None = None     
     popularity: int | None = None
     
-    # Swiftype-internal fields — alias maps JSON name to Python name     
+    # Swiftype-internal fields: in the JSON with underscore, in Python without underscore     
     index: str = Field(alias="_index")     
     document_type: str = Field(alias="_type")     
     score: float = Field(alias="_score")     
@@ -56,7 +58,7 @@ class Record(BaseModel):
  
 class PageInfo(BaseModel):
     """Query statistics for one document type ('page' is a document type
-    name in Swiftype, not pagination)."""
+    name in Swiftype, it is not pagination)"""
     query: str
     current_page: int
     num_pages: int
@@ -69,7 +71,7 @@ class SwiftypeResponse(BaseModel):
     """Complete response from the Swiftype search endpoint.
  
     Note: 'records' and 'info' are keyed by document type name, which can
-    vary per engine — hence dict[str, ...] instead of fixed attributes.
+    vary per engine, so dict[str, ...] prepares for processing a dynamic set of attributes.
     """
     record_count: int
     records: dict[str, list[Record]]
@@ -82,9 +84,9 @@ class SwiftypeResponse(BaseModel):
         return bool(self.errors)
  
  
-# ---------------------------------------------------------------------------
+
 # Validation: run against a fixture (development/testing aid)
-# ---------------------------------------------------------------------------
+
  
 if __name__ == "__main__":
     import json

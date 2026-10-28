@@ -13,7 +13,7 @@ FIXTURES = Path(__file__).parent / "fixtures"
  
 def test_swiftype_paspoort_validates():
 
-    """Main paspoort fixture validates without error."""
+    """Main paspoort fixture validates without error"""
 
     data = json.loads((FIXTURES / "swiftype_paspoort.json").read_text())
 
@@ -40,7 +40,7 @@ def test_swiftype_paspoort_validates():
  
 def test_swiftype_no_results_empty_records():
 
-    """Zero-results query has empty records list."""
+    """Zero-results query has an empty records list"""
 
     data = json.loads((FIXTURES / "swiftype_no_results.json").read_text())
 
@@ -65,7 +65,7 @@ def test_swiftype_no_results_empty_records():
 
 def test_all_fixtures_validate(filename):
 
-    """Catch-all for any additional fixtures added later."""
+    """ A catch-all for any additional fixtures added later."""
 
     data = json.loads((FIXTURES / filename).read_text())
 
