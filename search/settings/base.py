@@ -3,7 +3,7 @@ import os
 
 INSTALLED_APPS += [
     "search.apps.SearchConfig",
-    
+    "notification.apps.NotificationsConfig",
 ]
 
 ROOT_URLCONF = "search.urls"
