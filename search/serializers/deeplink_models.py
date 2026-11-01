@@ -1,5 +1,8 @@
 from pydantic import BaseModel 
 
+"""Mock dataset defining the deep links available in the app.
+This will later be replaced by real deeplink data from an extenal source"""
+
 class DeeplinkResult(BaseModel):
     url: str
     description: str
