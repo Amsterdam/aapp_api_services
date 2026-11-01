@@ -51,6 +51,19 @@ def test_swiftype_no_results_empty_records():
     assert len(resp.records["page"]) == 0
 
     assert resp.info["page"].total_result_count == 0
+    
+
+def test_swiftype_paspoort_page2_pagination(): 
+
+    """Test that pagination info is correct for page 2 of paspoort results"""
+
+    data=json.loads((FIXTURES / "swiftype_paspoort_page2.json").read_text())
+
+    resp=SwiftypeResponse.model_validate(data)
+
+    assert resp.info["page"].current_page == 2
+
+    assert resp.record_count > 0
  
  
 @pytest.mark.parametrize("filename", [
@@ -60,6 +73,8 @@ def test_swiftype_no_results_empty_records():
     "swiftype_verhuizen.json",
 
     "swiftype_typo.json",
+    
+    "swiftype_paspoort_page2.json",
 
 ])
 
