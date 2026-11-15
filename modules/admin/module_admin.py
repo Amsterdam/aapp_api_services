@@ -24,6 +24,7 @@ class ModuleAdmin(admin.ModelAdmin, ModuleAdminMixin):
         "fallback_url",
         "button_label",
         "is_mams_theme",
+        "deeplink",
     ]
     inlines = [ModuleVersionInline]
     actions = None
