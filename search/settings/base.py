@@ -1,5 +1,4 @@
-from core.settings.base import *  
-import os
+from core.settings.base import *
 
 INSTALLED_APPS += [
     "search.apps.SearchConfig",
