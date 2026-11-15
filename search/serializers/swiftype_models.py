@@ -1,6 +1,6 @@
 """
 Pydantic models for the Swiftype Site Search API response.
- 
+
 Derived from actual API responses that were captured (search/tests/fixtures/).
 Goal: validate the external Swiftype structure at the system boundary,
 resulting in typed Python objects to use in the application, rather than raw JSON.
@@ -8,12 +8,12 @@ resulting in typed Python objects to use in the application, rather than raw JSO
 
 Validated against swiftype_paspoort.json.
 """
- 
+
 from datetime import datetime
- 
+
 from pydantic import BaseModel, Field
- 
- 
+
+
 class Highlight(BaseModel):
     """Highlighted snippets per field. Not every field is highlighted for
     every record, so all fields are optional"""
@@ -23,89 +23,93 @@ class Highlight(BaseModel):
     description: str | None = None
     body: str | None = None
     sitepad: str | None = None
- 
- 
-class Record(BaseModel):     
+
+
+class Record(BaseModel):
     model_config = {"populate_by_name": True}
-    # Content fields     
-    title: str     
-    description: str     
-    url: str     
-    sitepad: str     
-    body: str     
-    sections: list[str]     
-    image: str | None = None     
+    # Content fields
+    title: str
+    description: str
+    url: str
+    sitepad: str
+    body: str
+    sections: list[str]
+    image: str | None = None
     info: str = ""
-    
-    # Metadata     
-    type: str = ""     
-    external_id: str     
-    published_at: datetime | None = None     
-    updated_at: datetime | None = None     
+
+    # Metadata
+    type: str = ""
+    external_id: str
+    published_at: datetime | None = None
+    updated_at: datetime | None = None
     popularity: int | None = None
-    
-    # Swiftype-internal fields: in the JSON with underscore, in Python without underscore     
-    index: str = Field(alias="_index")     
-    document_type: str = Field(alias="_type")     
-    score: float = Field(alias="_score")     
-    version: None = Field(alias="_version", default=None)     
-    explanation: None = Field(alias="_explanation", default=None)     
-    sort: None = None     
-    highlight: Highlight | None = None     
+
+    # Swiftype-internal fields: in the JSON with underscore, in Python without underscore
+    index: str = Field(alias="_index")
+    document_type: str = Field(alias="_type")
+    score: float = Field(alias="_score")
+    version: None = Field(alias="_version", default=None)
+    explanation: None = Field(alias="_explanation", default=None)
+    sort: None = None
+    highlight: Highlight | None = None
     id: str
- 
- 
- 
+
+
 class PageInfo(BaseModel):
     """Query statistics for one document type ('page' is a document type
     name in Swiftype, it is not pagination)"""
+
     query: str
     current_page: int
     num_pages: int
     per_page: int
     total_result_count: int
     facets: dict
- 
- 
+
+
 class SwiftypeResponse(BaseModel):
     """Complete response from the Swiftype search endpoint.
- 
+
     Note: 'records' and 'info' are keyed by document type name, which can
     vary per engine, so dict[str, ...] prepares for processing a dynamic set of attributes.
     """
+
     record_count: int
     records: dict[str, list[Record]]
     info: dict[str, PageInfo]
     errors: dict
- 
+
     @property
     def has_errors(self) -> bool:
         """Swiftype always returns an errors object; check if it has content."""
         return bool(self.errors)
- 
- 
+
 
 # Validation: run against a fixture (development/testing aid)
 
- 
+
 if __name__ == "__main__":
     import json
     from pathlib import Path
- 
-    fixture_path = (Path(__file__).parent / "tests" / "fixtures" / "swiftype_paspoort.json").resolve()
- 
+
+    fixture_path = (
+        Path(__file__).parent / "tests" / "fixtures" / "swiftype_paspoort.json"
+    ).resolve()
+
     with open(fixture_path) as f:
         data = json.load(f)
- 
+
     response = SwiftypeResponse.model_validate(data)
- 
+
     print(f"Validatie geslaagd: {fixture_path.name}")
     print(f"  record_count : {response.record_count}")
     print(f"  query        : {response.info['page'].query}")
-    print(f"  pagina       : {response.info['page'].current_page} "
-          f"van {response.info['page'].num_pages}")
+    print(
+        f"  pagina       : {response.info['page'].current_page} "
+        f"van {response.info['page'].num_pages}"
+    )
     print(f"  totaal       : {response.info['page'].total_result_count} resultaten")
     print(f"  errors       : {response.has_errors}")
- 
+
     first = response.records["page"][0]
     print(f"  eerste hit   : {first.title!r} (score {first._score})")
