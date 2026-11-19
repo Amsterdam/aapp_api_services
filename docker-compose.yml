@@ -81,7 +81,9 @@ services:
     image: ${REGISTRY:-localhost:5000}/${REPOSITORY:-aapp/images}/app-${SERVICE_NAME}:${VERSION:-latest}
     environment:
       <<: *base-app-env
-      DJANGO_SETTINGS_MODULE: "${SERVICE_NAME}.settings.otap"
+      DJANGO_SETTINGS_MODULE: "${SERVICE_NAME}.settings.local" # tijdelijk van otap naar local, omdat de otap settings niet in de image zitten
+      SWIFTYPE_URL: ${SWIFTYPE_URL}
+      ENGINE_KEY: ${ENGINE_KEY}
     command: /app/deploy/docker-run-async.sh
 
   lint:
