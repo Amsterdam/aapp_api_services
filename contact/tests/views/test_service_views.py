@@ -117,6 +117,16 @@ class TestServiceMapsView(ResponsesActivatedAPITestCase):
             sorted(s["title"] for s in expected_services),
         )
 
+    def test_waste_service_maps_include_christmas_trees(self):
+        response = self.client.get(
+            reverse("service-maps"),
+            {"module_source": "waste"},
+            headers=self.api_headers,
+        )
+
+        self.assertEqual(response.status_code, status.HTTP_200_OK)
+        self.assertEqual([service["id"] for service in response.data], [7])
+
     def test_success_get_service_maps_view_invalid(self):
         url = reverse("service-maps")
         data = {"module_source": "invalid_module"}
@@ -576,6 +586,7 @@ class TestServiceMapView(ResponsesActivatedAPITestCase):
     def test_success_get_service_map_view_christmas_trees(self):
         # Mock the response from the external API
         layer_code = ChristmasTreeData.choices_as_list()[0]["code"]
+        self.assertEqual(layer_code, 45487)
         responses.get(
             f"{settings.MAP_LAYERS_URL}{layer_code}.json",
             json=christmas_trees.MOCK_DATA,
@@ -589,6 +600,13 @@ class TestServiceMapView(ResponsesActivatedAPITestCase):
 
         self.assertEqual(response.status_code, status.HTTP_200_OK)
         self.assertEqual(response.data["layers"], ChristmasTreeLayers.choices_as_list())
+        self.assertEqual(
+            response.data["icons_to_include"]["christmas_tree"]["circle_color"],
+            "#00A03C",
+        )
+        self.assertEqual(
+            response.data["icons_to_include"]["christmas_tree"]["path_color"], "#FFFFFF"
+        )
 
     def test_not_implemented_get_service_map_view(self):
         response = self.client.get(

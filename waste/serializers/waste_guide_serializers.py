@@ -113,6 +113,7 @@ class WasteTypeSerializer(serializers.Serializer):
     frequency = serializers.CharField(allow_null=True, default="")
     next_date = serializers.DateField(allow_null=True)
     info_link = serializers.URLField(allow_null=True)
+    service_map_id = serializers.IntegerField(allow_null=True)
     sublabel = serializers.CharField(required=False)
 
 

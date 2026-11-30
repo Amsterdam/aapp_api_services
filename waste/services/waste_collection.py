@@ -75,6 +75,7 @@ class WasteCollectionService(WasteCollectionAbstractService):
                         },
                         "next_date": next_dates.get(code),
                         "info_link": self.waste_links.get(code),
+                        "service_map_id": None,
                     }
                 )
 
@@ -113,6 +114,7 @@ class WasteCollectionService(WasteCollectionAbstractService):
             "frequency": None,
             "next_date": None,
             "info_link": None,
+            "service_map_id": 7,
         }
         if today.month == 1 or today.day >= 28:
             item["sublabel"] = "Inleveren tot 17 januari"
