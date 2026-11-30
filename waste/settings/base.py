@@ -44,4 +44,6 @@ ADMIN_ROLES += [
     "waste-recycle-publisher",
 ]
 
-MOCK_IS_ALWAYS_CHRISTMAS = os.getenv("IS_ALWAYS_CHRISTMAS", "False").lower() == "true"
+MOCK_IS_ALWAYS_CHRISTMAS = (
+    os.getenv("MOCK_IS_ALWAYS_CHRISTMAS", "False").lower() == "true"
+)
