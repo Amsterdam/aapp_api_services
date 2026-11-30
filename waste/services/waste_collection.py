@@ -1,6 +1,8 @@
 from collections import defaultdict
 from datetime import date
 
+from django.conf import settings
+
 from waste import constants
 from waste.constants import WASTE_TYPES_CODES
 from waste.services.waste_collection_abstract import WasteCollectionAbstractService
@@ -85,6 +87,8 @@ class WasteCollectionService(WasteCollectionAbstractService):
 
     @staticmethod
     def _is_kerstbomen_season(today: date) -> bool:
+        if settings.MOCK_IS_ALWAYS_CHRISTMAS:
+            return True
         return (today.month == 12 and today.day >= 14) or (
             today.month == 1 and today.day <= 17
         )
