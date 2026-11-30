@@ -12,7 +12,7 @@ from construction_work.tests.mock_data import extracted_data
 
 @override_settings(
     TIME_ZONE="UTC",
-    DVO_URL="https://source.example.invalid/graphql",
+    DVO_URL="https://source.example.invalid",
 )
 class TransformDataTestCase(SimpleTestCase):
     def test_transforms_extraction_shape_for_ingestion(self):
