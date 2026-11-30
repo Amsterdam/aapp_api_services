@@ -588,7 +588,7 @@ class TestServiceMapView(ResponsesActivatedAPITestCase):
         layer_code = ChristmasTreeData.choices_as_list()[0]["code"]
         self.assertEqual(layer_code, 45487)
         responses.get(
-            "https://kaart.amsterdam.nl/api/layers/45487.json",
+            f"{settings.MAP_LAYERS_URL}{layer_code}.json",
             json=christmas_trees.MOCK_DATA,
         )
 
