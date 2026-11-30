@@ -44,6 +44,7 @@ class TestWasteCalendarView(ResponsesActivatedAPITestCase):
                     "frequency": None,
                     "next_date": None,
                     "info_link": None,
+                    "service_map_id": 7,
                 }
             ],
         )
@@ -63,6 +64,10 @@ class TestWasteCalendarView(ResponsesActivatedAPITestCase):
             [item["code"] for item in response.json()["waste_types"]],
             ["Kerstbomen", "GFT", "Glas"],
         )
+        waste_types = response.json()["waste_types"]
+        self.assertEqual(waste_types[0]["service_map_id"], 7)
+        self.assertIsNone(waste_types[1]["service_map_id"])
+        self.assertIsNone(waste_types[2]["service_map_id"])
 
     @freeze_time("2024-04-01")
     @override_settings(CALENDAR_LENGTH=14)

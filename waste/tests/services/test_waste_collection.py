@@ -399,6 +399,7 @@ class WasteCollectionServiceTest(TestCase):
                     "is_collection_by_appointment": False,
                     "next_date": date(2025, 12, 10),
                     "info_link": "https://www.milieucentraal.nl/minder-afval/afval-scheiden/restafval/",
+                    "service_map_id": None,
                 },
                 {
                     "label": "Grof afval",
@@ -416,6 +417,7 @@ class WasteCollectionServiceTest(TestCase):
                     "is_collection_by_appointment": False,
                     "next_date": date(2025, 12, 10),
                     "info_link": "https://www.milieucentraal.nl/minder-afval/afval-scheiden/grofvuil/",
+                    "service_map_id": None,
                 },
             ],
         )
@@ -447,6 +449,7 @@ class WasteCollectionServiceTest(TestCase):
             "frequency": None,
             "next_date": None,
             "info_link": None,
+            "service_map_id": 7,
         }
 
         for day in ["2025-12-14", "2025-12-27", "2025-12-31", "2026-01-01"]:
@@ -459,7 +462,6 @@ class WasteCollectionServiceTest(TestCase):
                 if day in ["2025-12-31", "2026-01-01"]:
                     expected_item["sublabel"] = "Inleveren tot 17 januari"
                 self.assertEqual(kerstbomen, expected_item)
-                self.assertNotIn("service_map_id", kerstbomen)
 
         for day in ["2025-12-13", "2026-01-18"]:
             with freezegun.freeze_time(day):
