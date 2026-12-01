@@ -72,5 +72,5 @@ class Migration(migrations.Migration):
             ),
         ),
         migrations.RunPython(reset_image_sequences, migrations.RunPython.noop),
-        migrations.RunPython(),
+        migrations.RunPython(link_iprox_to_drupal_ids, migrations.RunPython.noop),
     ]

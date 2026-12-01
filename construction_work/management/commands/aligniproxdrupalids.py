@@ -1,14 +1,14 @@
+import csv
 import logging
 from pathlib import Path
 
 from django.core.management.base import BaseCommand, CommandError
-from openpyxl import load_workbook
 
 from construction_work.models.project_models import Project
 
 logger = logging.getLogger(__name__)
 
-EXCEL_FILE_PATH = Path(__file__).resolve().parents[1] / "projects_dvo_iprox.xlsx"
+CSV_FILE_PATH = Path(__file__).resolve().parents[1] / "projects_dvo_iprox.csv"
 
 
 class Command(BaseCommand):
@@ -28,40 +28,25 @@ class Command(BaseCommand):
 
         for project in projects:
             # find id pair where iprox_id matches the project's iprox_id
-            id_pair = next(
-                (pair for pair in id_pairs if pair["iprox_id"] == project.foreign_id),
-                None,
-            )
-            if id_pair:
-                Project.objects.filter(pk=project.pk).update(
-                    drupal_id=id_pair["drupal_id"]
-                )
+            drupal_id = id_pairs.get(str(project.foreign_id))
+            if drupal_id:
+                Project.objects.filter(pk=project.pk).update(drupal_id=drupal_id)
             else:
                 logger.warning(
                     f"No ID pair found for project with Iprox ID: {project.foreign_id}"
                 )
 
-    def read_id_mapping_file(self):
-        workbook = load_workbook(EXCEL_FILE_PATH, read_only=True, data_only=True)
-        try:
-            rows = workbook.active.iter_rows(values_only=True)
-            headers = next(rows, None)
-            if headers is None:
-                raise CommandError(f"The Excel file is empty: {EXCEL_FILE_PATH}")
-
-            try:
-                iprox_id_column = headers.index("iprox_id")
-                drupal_id_column = headers.index("dvo id")
-            except ValueError as error:
+    def read_id_mapping_file(self) -> dict[str, str]:
+        iprox_drupal_mapping = {}
+        with open(CSV_FILE_PATH, newline="", encoding="utf-8-sig") as csvfile:
+            reader = csv.DictReader(csvfile, delimiter=";")
+            if reader.fieldnames is None:
+                raise CommandError(f"The CSV file is empty: {CSV_FILE_PATH}")
+            if "iprox_id" not in reader.fieldnames or "dvo id" not in reader.fieldnames:
                 raise CommandError(
-                    "The Excel file must contain 'iprox_id' and 'dvo id' columns"
-                ) from error
+                    "The CSV file must contain 'iprox_id' and 'dvo id' columns"
+                )
+            for row in reader:
+                iprox_drupal_mapping[row["iprox_id"]] = row["dvo id"]
 
-            id_pairs = [
-                {"iprox_id": row[iprox_id_column], "drupal_id": row[drupal_id_column]}
-                for row in rows
-            ]
-        finally:
-            workbook.close()
-
-        return id_pairs
+        return iprox_drupal_mapping
