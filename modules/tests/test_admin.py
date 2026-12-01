@@ -25,6 +25,7 @@ class TestMaintenanceAdmin(TestCase):
         form = admin_instance.get_form(self.request)(
             data={
                 "module": module.pk,
+                "button_label": "Bekijk op Amsterdam.nl",
                 "notification_center_at_0": "2026-12-01",
                 "notification_center_at_1": "13:37",
                 "module_notice_at_0": "2026-12-01",
