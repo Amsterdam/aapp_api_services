@@ -1,8 +1,8 @@
 QUERY = """
-query NewsAndBlogsWithContent($paragraphId: Int!, $page: Int!) {
+query NewsBlogsWithContent($paragraphId: Int!, $page: Int!) {
   view(paragraphId: $paragraphId, page: $page) {
     name
-    ... on View {
+   ... on View {
       id
       name
       nodes {
@@ -60,40 +60,41 @@ query NewsAndBlogsWithContent($paragraphId: Int!, $page: Int!) {
             ... on Image {
               name
               src
-              alt
-              description
             }
           }
-          blogEntries {
-            ... on ParagraphBlogEntry {
+        blogEntries {
+        ... on ParagraphBlogEntry {
+          id
+          title
+          dateTime
+          content {
+            ... on ParagraphDdsMedia {
               id
-              title
-              dateTime
-              content {
-                ... on ParagraphTextAndImage {
-                  id
-                  text
-                  style
-                  position
-                  image_style
-                  image_caption
-                  image {
-                    ... on MediaInterface {
-                      ... on Image {
-                        id
-                        name
-                        src
-                        width
-                        height
-                        alt
-                        description
-                      }
-                    }
+              image {
+                ... on MediaInterface {
+                  ... on Image {
+                    id
+                    name
+                    src
+                    width
+                    height
+                    alt
+                    description
                   }
                 }
               }
+
+            }
+            ... on ParagraphDdsRichText{
+              content
+              contentIndication
+              id
             }
           }
+        }
+      }
+
+
         }
       }
       itemsPerPage

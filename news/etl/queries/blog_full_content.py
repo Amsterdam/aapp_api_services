@@ -1,5 +1,5 @@
 QUERY = """
-query BlogContentQuery($nodeID: Int!) {
+query BlogFullContent($nodeID: Int!) {
   nodeByID(id: $nodeID){
     ... on Blog {
           __typename

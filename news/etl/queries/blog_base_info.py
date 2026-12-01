@@ -1,5 +1,5 @@
 QUERY = """
-query MyQuery($nodeID: Int!) {
+query BlogBaseInfo($nodeID: Int!) {
   nodeByID(id: $nodeID){
     ... on Blog {
           id

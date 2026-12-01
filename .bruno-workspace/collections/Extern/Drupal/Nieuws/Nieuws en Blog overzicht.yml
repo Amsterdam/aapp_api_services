@@ -1,0 +1,133 @@
+info:
+  name: Nieuws en Blog overzicht
+  type: graphql
+  seq: 9
+
+graphql:
+  method: POST
+  url: "{{DrupalBaseUrl}}"
+  body:
+    query: |-
+      query NewsAndBlogsWithContent($paragraphId: Int!, $page: Int!) {
+        view(paragraphId: $paragraphId, page: $page) {
+          name
+         ... on View {
+            id
+            name
+            nodes {
+              ... on News {
+                __typename
+                id
+                tag {
+                  id
+                  name
+                }
+                summaryShort
+                summaryIntroductory
+                title
+                changedDate
+                displayChangedDate
+                publicationDate
+                metaDescription
+                path
+                image {
+                  ... on Image {
+                    name
+                    src
+                    alt
+                    description
+                  }
+                }
+                content {
+                  ... on ParagraphGrid {
+                    id
+                    rows {
+                      content {
+                        ... on ParagraphDdsRichText {
+                          id
+                          content
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+              ... on Blog {
+                __typename
+                id
+                tag {
+                  id
+                  name
+                }
+                summaryShort
+                title
+                changedDate
+                displayChangedDate
+                metaDescription
+                path
+                image {
+                  ... on Image {
+                    name
+                    src
+                  }
+                }
+              blogEntries {
+              ... on ParagraphBlogEntry {
+                id
+                title
+                dateTime
+                content {
+                  ... on ParagraphDdsMedia {
+                    id
+                    image {
+                      ... on MediaInterface {
+                        ... on Image {
+                          id
+                          name
+                          src
+                          width
+                          height
+                          alt
+                          description
+                        }
+                      }
+                    }
+
+                  }
+                  ... on ParagraphDdsRichText{
+                    content
+                    contentIndication
+                    id
+                  }
+                }
+              }
+            }
+
+
+              }
+            }
+            itemsPerPage
+            highlightedNumber
+          }
+          pagination {
+            totalPages
+            previousPage
+            nextPage
+            enabled
+            currentPage
+          }
+        }
+      }
+    variables: |-
+      {
+        "paragraphId": 104104,
+        "page": 1
+      }
+  auth: inherit
+
+settings:
+  encodeUrl: true
+  timeout: 0
+  followRedirects: true
+  maxRedirects: 5
+  forwardAuthorizationHeader: false
