@@ -19,6 +19,23 @@ class TestMaintenanceAdmin(TestCase):
         self.request = RequestFactory().get("/admin/modules/maintenance/add/")
         self.request.user = self.user
 
+    def test_scheduled_messages_show_errors_on_missing_text_fields(self):
+        module = baker.make(Module)
+        admin_instance = admin.site.get_model_admin(Maintenance)
+        form = admin_instance.get_form(self.request)(
+            data={
+                "module": module.pk,
+                "notification_center_at_0": "2026-12-01",
+                "notification_center_at_1": "13:37",
+                "module_notice_at_0": "2026-12-01",
+                "module_notice_at_1": "14:37",
+            }
+        )
+        self.assertFalse(form.is_valid())
+        self.assertEqual(
+            set(form.errors), {"notification_message", "module_notice_text"}
+        )
+
     def test_admin_form_creates_and_edits_without_module_side_effects(
         self,
     ):

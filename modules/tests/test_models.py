@@ -51,21 +51,45 @@ class TestMaintenanceModel(TestCase):
         with self.assertRaises(ProtectedError):
             self.module.delete()
 
-    def test_dates_are_required(self):
+    def test_dates_are_independently_optional(self):
         date_fields = (
             "notification_center_at",
             "module_notice_at",
             "module_offline_at",
         )
-        for field in date_fields:
-            with self.subTest(field=field):
-                maintenance = baker.prepare(
-                    Maintenance, module=self.module, **self.content
+        for populated_field in (None, *date_fields):
+            with self.subTest(populated_field=populated_field):
+                dates = {
+                    field: timezone.now() if field == populated_field else None
+                    for field in date_fields
+                }
+                maintenance = baker.make(
+                    Maintenance, module=self.module, **self.content, **dates
                 )
-                setattr(maintenance, field, None)
-                with self.assertRaises(ValidationError) as error:
-                    maintenance.full_clean()
-                self.assertEqual(set(error.exception.message_dict), {field})
+                maintenance.full_clean()
+                maintenance.refresh_from_db()
+                for field, value in dates.items():
+                    self.assertEqual(getattr(maintenance, field), value)
+
+    def test_scheduled_messages_require_nonblank_text(self):
+        for date_field, text_field in (
+            ("notification_center_at", "notification_message"),
+            ("module_notice_at", "module_notice_text"),
+        ):
+            for text in ("", "   "):
+                with self.subTest(date_field=date_field, text=text):
+                    values = {
+                        **self.content,
+                        "notification_center_at": timezone.now(),
+                        "module_notice_at": timezone.now(),
+                        text_field: text,
+                    }
+                    maintenance = baker.prepare(
+                        Maintenance, module=self.module, **values
+                    )
+                    with self.assertRaises(ValidationError) as error:
+                        maintenance.full_clean()
+                    self.assertEqual(set(error.exception.message_dict), {text_field})
 
     def test_module_can_have_multiple_records(self):
         records = baker.make(
