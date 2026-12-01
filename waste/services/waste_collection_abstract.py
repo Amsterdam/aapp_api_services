@@ -41,9 +41,9 @@ class WasteCollectionAbstractService:
 
     def get_validated_data(self, *, url, params):
         api_key = settings.WASTE_GUIDE_API_KEY
-        headers = None
+        headers = {"User-Agent": "Mozilla/5.0"}
         if settings.ENVIRONMENT_SLUG in ["a", "p"]:
-            headers = {"X-Api-Key": api_key}
+            headers["X-Api-Key"] = api_key
         try:
             response_json = self.make_request(
                 method="GET",

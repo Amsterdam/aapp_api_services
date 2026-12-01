@@ -20,13 +20,22 @@ from bridge.boat_charging.views.base_view import (
 )
 from core.pagination import CustomPagination
 
+NRG_SESSION_STATUS_MAPPING = {
+    2: "ACTIVE",
+    3: "ACTIVE",
+    4: "COMPLETED",
+    5: "COMPLETED",
+    6: "ACTIVE",
+    7: "ACTIVE",
+}
+
 
 @boat_charging_openapi_decorator(
     response_serializer_class=SessionResponseSerializer(many=True),
     additional_params=[
         OpenApiParameter(
             name="status",
-            description="Filter sessions by CPMS session status.",
+            description="Filter sessions by NRG session status.",
             type=OpenApiTypes.STR,
             enum=["ACTIVE", "COMPLETED"],
             location=OpenApiParameter.QUERY,
@@ -67,18 +76,35 @@ class SessionView(BaseView):
         response_json: list[dict[str, Any]],
         status: str | None,
     ) -> list[dict[str, Any]]:
+        """
+        Filter the list of sessions based on the provided status. We do this using the "status" field of the "NRG" session.
+
+        We do not use the cpmsSession for filtering because it may not be available for all sessions.
+
+        The status of the NRG session is numerical. Where the following mapping applies:
+        - "ACTIVE" corresponds to status 2, 3, 6 or 7
+        - "COMPLETED" corresponds to status 4 or 5
+
+        Args:
+            response_json (list[dict[str, Any]]): The list of session dictionaries.
+            status (str | None): The status to filter by, or None to return all sessions.
+
+        Returns:
+            list[dict[str, Any]]: The filtered list of session dictionaries.
+        """
         if status is None:
             return response_json
 
         return [
             item
             for item in response_json
-            if (item.get("cpmsSession") or {}).get("status") == status
+            if NRG_SESSION_STATUS_MAPPING.get((item.get("session") or {}).get("status"))
+            == status
         ]
 
     def get_session_data(self, item):
         session = item["session"]
-        cpms_session = item.get("cpmsSession", {})
+        cpms_session = item.get("cpmsSession", {}) or {}
 
         session_data = {
             # NRG
@@ -90,14 +116,19 @@ class SessionView(BaseView):
             "email": session.get("userEmail"),
             "stop_reason": session.get("stopReason"),
             "last_command_error": session.get("lastCommandError"),
+            "vignette_number": session.get("vignetNumber"),
+            "boat_name": session.get("boatName"),
+            "total_cost_incl_vat": session.get("finalAmount"),
             # CPMS, null if session hasn't started
             "start_date_time": cpms_session.get("startDateTime"),
             "end_date_time": cpms_session.get("endDateTime"),
             "kwh": cpms_session.get("kwh"),
-            "status": cpms_session.get("status"),
-            "total_cost": cpms_session.get("totalCost", {}).get("exclVat"),
+            "status": NRG_SESSION_STATUS_MAPPING.get(
+                session.get("status"), cpms_session.get("status")
+            ),
             "currency": "EUR",
         }
+
         if location := item.get("location", {}):
             session_data["location"] = self.get_location_data(location)
         return session_data
@@ -118,7 +149,6 @@ class SessionView(BaseView):
                     "lon": lon,
                 },
             },
-            "opening_times": self.get_opening_times(location),
             "available_sockets": location.get("availableSockets", 0),
             "total_sockets": location.get("totalSockets", 0),
         }
@@ -193,8 +223,14 @@ class SessionCostBreakdownView(BaseView):
                 {
                     "type": item.get("type"),
                     "cost_incl_vat": item.get("costInclVat"),
-                    "unit_price": item.get("unitPrice"),
+                    "unit_price_incl_vat": (
+                        item.get("unitPrice") * (1 + (item.get("vatPercent", 0) / 100))
+                        if item.get("unitPrice") is not None
+                        and item.get("vatPercent", 0) is not None
+                        else None
+                    ),
                     "volume": item.get("volume"),
+                    "vat_percentage": item.get("vatPercent"),
                 }
                 for item in response_json.get("items", [])
             ],
