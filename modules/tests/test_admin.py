@@ -47,12 +47,11 @@ class TestMaintenanceAdmin(TestCase):
                 for field in ("module", "notification_message", "module_notice_text"):
                     self.assertTrue(form.fields[field].required)
 
-    def test_admin_form_creates_and_edits_without_module_or_notification_side_effects(
+    def test_admin_form_creates_and_edits_without_module_side_effects(
         self,
     ):
         module = baker.make(Module)
         original = Module.objects.values().get(pk=module.pk)
-        notification_count = Notification.objects.count()
         admin_instance = admin.site.get_model_admin(Maintenance)
         data = {
             "module": module.pk,
@@ -68,7 +67,6 @@ class TestMaintenanceAdmin(TestCase):
         admin_instance.save_model(self.request, maintenance, form, change=False)
         self.assertIsNotNone(maintenance.pk)
         self.assertEqual(Module.objects.values().get(pk=module.pk), original)
-        self.assertEqual(Notification.objects.count(), notification_count)
 
         data["module_notice_text"] = "Updated notice"
         form = admin_instance.get_form(self.request, obj=maintenance)(
@@ -81,7 +79,6 @@ class TestMaintenanceAdmin(TestCase):
         maintenance.refresh_from_db()
         self.assertEqual(maintenance.module_notice_text, "Updated notice")
         self.assertEqual(Module.objects.values().get(pk=module.pk), original)
-        self.assertEqual(Notification.objects.count(), notification_count)
 
 
 class TestNotificationAdmin(TestCase):

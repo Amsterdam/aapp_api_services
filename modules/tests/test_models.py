@@ -31,7 +31,7 @@ class TestMaintenanceModel(TestCase):
             "module_notice_text": "Temporarily unavailable",
         }
 
-    def test_persists_all_fields_and_protects_canonical_module(self):
+    def test_persists_all_fields_and_protects_linked_module(self):
         now = timezone.now()
         values = {
             **self.content,
@@ -42,8 +42,7 @@ class TestMaintenanceModel(TestCase):
             "app_reason": "Planned maintenance",
             "button_label": "More information",
         }
-        maintenance = Maintenance.objects.create(module=self.module, **values)
-        maintenance.refresh_from_db()
+        maintenance = baker.make(Maintenance, module=self.module, **values)
 
         self.assertEqual(maintenance.module, self.module)
         for field, value in values.items():
@@ -66,9 +65,10 @@ class TestMaintenanceModel(TestCase):
                     field: timezone.now() if field == populated_field else None
                     for field in date_fields
                 }
-                maintenance = Maintenance(module=self.module, **self.content, **dates)
+                maintenance = baker.make(
+                    Maintenance, module=self.module, **self.content, **dates
+                )
                 maintenance.full_clean()
-                maintenance.save()
                 maintenance.refresh_from_db()
                 for field, value in dates.items():
                     self.assertEqual(getattr(maintenance, field), value)
@@ -80,7 +80,7 @@ class TestMaintenanceModel(TestCase):
 
     def test_create_and_update_do_not_change_module(self):
         original = Module.objects.values().get(pk=self.module.pk)
-        maintenance = Maintenance.objects.create(module=self.module, **self.content)
+        maintenance = baker.make(Maintenance, module=self.module, **self.content)
         self.assertEqual(Module.objects.values().get(pk=self.module.pk), original)
 
         maintenance.module_offline_at = timezone.now()
