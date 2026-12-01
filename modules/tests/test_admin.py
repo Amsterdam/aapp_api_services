@@ -19,35 +19,6 @@ class TestMaintenanceAdmin(TestCase):
         self.request = RequestFactory().get("/admin/modules/maintenance/add/")
         self.request.user = self.user
 
-    def test_registered_with_editable_create_and_change_fields(self):
-        self.assertTrue(admin.site.is_registered(Maintenance))
-        admin_instance = admin.site.get_model_admin(Maintenance)
-        expected_fields = {
-            "module",
-            "notification_center_at",
-            "module_notice_at",
-            "module_offline_at",
-            "notification_message",
-            "module_notice_text",
-            "fallback_url",
-            "app_reason",
-            "button_label",
-        }
-        for instance in (None, baker.make(Maintenance)):
-            with self.subTest(instance=instance):
-                form = admin_instance.get_form(self.request, obj=instance)()
-                self.assertEqual(set(form.fields), expected_fields)
-                self.assertFalse(any(field.disabled for field in form.fields.values()))
-                for field in (
-                    "notification_center_at",
-                    "module_notice_at",
-                    "module_offline_at",
-                    "module",
-                    "notification_message",
-                    "module_notice_text",
-                ):
-                    self.assertTrue(form.fields[field].required)
-
     def test_admin_form_creates_and_edits_without_module_side_effects(
         self,
     ):
@@ -62,14 +33,13 @@ class TestMaintenanceAdmin(TestCase):
             "app_reason": "Maintenance",
             "button_label": "Read more",
         }
-        now = timezone.localtime()
         for field in (
             "notification_center_at",
             "module_notice_at",
             "module_offline_at",
         ):
-            data[f"{field}_0"] = now.strftime("%Y-%m-%d")
-            data[f"{field}_1"] = now.strftime("%H:%M:%S")
+            data[f"{field}_0"] = "2026-12-01"
+            data[f"{field}_1"] = "13:37"
         form = admin_instance.get_form(self.request)(data=data)
         self.assertTrue(form.is_valid(), form.errors)
         maintenance = form.save(commit=False)

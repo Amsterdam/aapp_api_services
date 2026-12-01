@@ -1,7 +1,13 @@
 from django.contrib import admin
+from django.db import models
+
+from modules.admin.widgets import MinuteDateTimeWidget
 
 
 class MaintenanceAdmin(admin.ModelAdmin):
+    formfield_overrides = {
+        models.DateTimeField: {"widget": MinuteDateTimeWidget},
+    }
     list_display = [
         "module",
         "notification_center_at",
