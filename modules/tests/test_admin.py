@@ -42,9 +42,10 @@ class TestMaintenanceAdmin(TestCase):
                     "notification_center_at",
                     "module_notice_at",
                     "module_offline_at",
+                    "module",
+                    "notification_message",
+                    "module_notice_text",
                 ):
-                    self.assertFalse(form.fields[field].required)
-                for field in ("module", "notification_message", "module_notice_text"):
                     self.assertTrue(form.fields[field].required)
 
     def test_admin_form_creates_and_edits_without_module_side_effects(
@@ -61,6 +62,14 @@ class TestMaintenanceAdmin(TestCase):
             "app_reason": "Maintenance",
             "button_label": "Read more",
         }
+        now = timezone.localtime()
+        for field in (
+            "notification_center_at",
+            "module_notice_at",
+            "module_offline_at",
+        ):
+            data[f"{field}_0"] = now.strftime("%Y-%m-%d")
+            data[f"{field}_1"] = now.strftime("%H:%M:%S")
         form = admin_instance.get_form(self.request)(data=data)
         self.assertTrue(form.is_valid(), form.errors)
         maintenance = form.save(commit=False)

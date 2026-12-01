@@ -51,32 +51,35 @@ class TestMaintenanceModel(TestCase):
         with self.assertRaises(ProtectedError):
             self.module.delete()
 
-    def test_dates_are_independently_optional_and_module_can_have_multiple_records(
-        self,
-    ):
+    def test_dates_are_required(self):
         date_fields = (
             "notification_center_at",
             "module_notice_at",
             "module_offline_at",
         )
-        for populated_field in (None, *date_fields):
-            with self.subTest(populated_field=populated_field):
-                dates = {
-                    field: timezone.now() if field == populated_field else None
-                    for field in date_fields
-                }
-                maintenance = baker.make(
-                    Maintenance, module=self.module, **self.content, **dates
+        for field in date_fields:
+            with self.subTest(field=field):
+                maintenance = baker.prepare(
+                    Maintenance, module=self.module, **self.content
                 )
+                setattr(maintenance, field, None)
+                with self.assertRaises(ValidationError) as error:
+                    maintenance.full_clean()
+                self.assertEqual(set(error.exception.message_dict), {field})
+
+    def test_module_can_have_multiple_records(self):
+        records = baker.make(
+            Maintenance, module=self.module, **self.content, _quantity=2
+        )
+        for maintenance in records:
+            with self.subTest(maintenance=maintenance):
                 maintenance.full_clean()
                 maintenance.refresh_from_db()
-                for field, value in dates.items():
-                    self.assertEqual(getattr(maintenance, field), value)
                 self.assertEqual(maintenance.button_label, "Bekijk op Amsterdam.nl")
                 self.assertIsNone(maintenance.fallback_url)
                 self.assertIsNone(maintenance.app_reason)
 
-        self.assertEqual(Maintenance.objects.filter(module=self.module).count(), 4)
+        self.assertEqual(Maintenance.objects.filter(module=self.module).count(), 2)
 
     def test_create_and_update_do_not_change_module(self):
         original = Module.objects.values().get(pk=self.module.pk)
