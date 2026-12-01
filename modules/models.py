@@ -81,10 +81,10 @@ class Maintenance(models.Model):
     notification_center_at = models.DateTimeField(
         "Aankondiging in berichtencentrum op", blank=True, null=True
     )
-    module_notice_at = models.DateTimeField("Modulemelding op", blank=True, null=True)
-    module_offline_at = models.DateTimeField("Module offline op", blank=True, null=True)
     notification_message = models.TextField("Bericht in berichtencentrum")
+    module_notice_at = models.DateTimeField("Modulemelding op", blank=True, null=True)
     module_notice_text = models.TextField("Tekst modulemelding")
+    module_offline_at = models.DateTimeField("Module offline op", blank=True, null=True)
     fallback_url = models.URLField(
         max_length=500,
         blank=True,
@@ -96,7 +96,7 @@ class Maintenance(models.Model):
         max_length=500,
         blank=True,
         null=True,
-        help_text="Rede voor status wijziging. Zichtbaar in de app.",
+        help_text="Reden voor status wijziging. Zichtbaar in de app.",
     )
     button_label = models.CharField(
         "Knop label",

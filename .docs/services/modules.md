@@ -1,20 +1,12 @@
 # Modules Service
 
-The modules service manages app modules, their versions, app releases, and
-general notifications.
+The modules service manages app modules, their versions, app releases, and general notifications.
 
 ## Maintenance Announcements
 
-- Maintenance records belong to a canonical module; its slug identifies the
-  affected module. Multiple records may refer to the same module. A module
-  referenced by maintenance cannot be deleted.
-- Administrators can create and edit the notification-center announcement,
-  module notice, and module offline datetimes independently. Each datetime is
-  optional; no chronological ordering is enforced.
-- Each record contains a required notification-center message and module notice
-  text, an optional fallback URL and app reason, and a button label.
-- Saving maintenance does not change the module's stored status, fallback URL,
-  app reason, or button label.
-- These records only store information. They do not create, update, schedule, or
-  send notifications, override release responses, or expose a public maintenance
-  API.
+- For maintenance there are three different steps:
+  - a notification is visible in the notification center without push. (about 1 week before maintenance)
+  - a alert is visible within a module (about 2 days before maintenance).
+  - the module is offline during the maintenance: information is shown.
+- The behaviour described above can be set in the Maintenance admin page.
+- Saving maintenance does not change the information stored in the Modules table.
