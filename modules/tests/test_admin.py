@@ -8,9 +8,80 @@ from django.utils import timezone
 from model_bakery import baker
 
 from modules.admin.notification_admin import NotificationAdmin
-from modules.models import Notification
+from modules.models import Maintenance, Module, Notification
 from modules.services.notification import NotificationService
 from notification.models.notification_models import ScheduledNotification
+
+
+class TestMaintenanceAdmin(TestCase):
+    def setUp(self):
+        self.user = baker.make(User, is_staff=True, is_superuser=True)
+        self.request = RequestFactory().get("/admin/modules/maintenance/add/")
+        self.request.user = self.user
+
+    def test_registered_with_editable_create_and_change_fields(self):
+        self.assertTrue(admin.site.is_registered(Maintenance))
+        admin_instance = admin.site.get_model_admin(Maintenance)
+        expected_fields = {
+            "module",
+            "notification_center_at",
+            "module_notice_at",
+            "module_offline_at",
+            "notification_message",
+            "module_notice_text",
+            "fallback_url",
+            "app_reason",
+            "button_label",
+        }
+        for instance in (None, baker.make(Maintenance)):
+            with self.subTest(instance=instance):
+                form = admin_instance.get_form(self.request, obj=instance)()
+                self.assertEqual(set(form.fields), expected_fields)
+                self.assertFalse(any(field.disabled for field in form.fields.values()))
+                for field in (
+                    "notification_center_at",
+                    "module_notice_at",
+                    "module_offline_at",
+                ):
+                    self.assertFalse(form.fields[field].required)
+                for field in ("module", "notification_message", "module_notice_text"):
+                    self.assertTrue(form.fields[field].required)
+
+    def test_admin_form_creates_and_edits_without_module_or_notification_side_effects(
+        self,
+    ):
+        module = baker.make(Module)
+        original = Module.objects.values().get(pk=module.pk)
+        notification_count = Notification.objects.count()
+        admin_instance = admin.site.get_model_admin(Maintenance)
+        data = {
+            "module": module.pk,
+            "notification_message": "Planned maintenance",
+            "module_notice_text": "Unavailable soon",
+            "fallback_url": "https://amsterdam.nl/maintenance",
+            "app_reason": "Maintenance",
+            "button_label": "Read more",
+        }
+        form = admin_instance.get_form(self.request)(data=data)
+        self.assertTrue(form.is_valid(), form.errors)
+        maintenance = form.save(commit=False)
+        admin_instance.save_model(self.request, maintenance, form, change=False)
+        self.assertIsNotNone(maintenance.pk)
+        self.assertEqual(Module.objects.values().get(pk=module.pk), original)
+        self.assertEqual(Notification.objects.count(), notification_count)
+
+        data["module_notice_text"] = "Updated notice"
+        form = admin_instance.get_form(self.request, obj=maintenance)(
+            data=data, instance=maintenance
+        )
+        self.assertTrue(form.is_valid(), form.errors)
+        admin_instance.save_model(
+            self.request, form.save(commit=False), form, change=True
+        )
+        maintenance.refresh_from_db()
+        self.assertEqual(maintenance.module_notice_text, "Updated notice")
+        self.assertEqual(Module.objects.values().get(pk=module.pk), original)
+        self.assertEqual(Notification.objects.count(), notification_count)
 
 
 class TestNotificationAdmin(TestCase):

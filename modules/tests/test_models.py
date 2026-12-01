@@ -1,16 +1,95 @@
+from datetime import timedelta
+
 from django.core.exceptions import ValidationError
 from django.db import IntegrityError
 from django.db.models.deletion import ProtectedError
 from django.test import TestCase
+from django.utils import timezone
 from model_bakery import baker
 
 from modules.models import (
     AppRelease,
+    Maintenance,
     Module,
     ModuleVersion,
     Notification,
     ReleaseModuleStatus,
 )
+
+
+class TestMaintenanceModel(TestCase):
+    def setUp(self):
+        self.module = baker.make(
+            Module,
+            status=Module.Status.INACTIVE,
+            fallback_url="https://amsterdam.nl/original",
+            app_reason="Original reason",
+            button_label="Original label",
+        )
+        self.content = {
+            "notification_message": "Maintenance announcement",
+            "module_notice_text": "Temporarily unavailable",
+        }
+
+    def test_persists_all_fields_and_protects_canonical_module(self):
+        now = timezone.now()
+        values = {
+            **self.content,
+            "notification_center_at": now,
+            "module_notice_at": now + timedelta(hours=1),
+            "module_offline_at": now + timedelta(hours=2),
+            "fallback_url": "https://amsterdam.nl/maintenance",
+            "app_reason": "Planned maintenance",
+            "button_label": "More information",
+        }
+        maintenance = Maintenance.objects.create(module=self.module, **values)
+        maintenance.refresh_from_db()
+
+        self.assertEqual(maintenance.module, self.module)
+        for field, value in values.items():
+            with self.subTest(field=field):
+                self.assertEqual(getattr(maintenance, field), value)
+        with self.assertRaises(ProtectedError):
+            self.module.delete()
+
+    def test_dates_are_independently_optional_and_module_can_have_multiple_records(
+        self,
+    ):
+        date_fields = (
+            "notification_center_at",
+            "module_notice_at",
+            "module_offline_at",
+        )
+        for populated_field in (None, *date_fields):
+            with self.subTest(populated_field=populated_field):
+                dates = {
+                    field: timezone.now() if field == populated_field else None
+                    for field in date_fields
+                }
+                maintenance = Maintenance(module=self.module, **self.content, **dates)
+                maintenance.full_clean()
+                maintenance.save()
+                maintenance.refresh_from_db()
+                for field, value in dates.items():
+                    self.assertEqual(getattr(maintenance, field), value)
+                self.assertEqual(maintenance.button_label, "Bekijk op Amsterdam.nl")
+                self.assertIsNone(maintenance.fallback_url)
+                self.assertIsNone(maintenance.app_reason)
+
+        self.assertEqual(Maintenance.objects.filter(module=self.module).count(), 4)
+
+    def test_create_and_update_do_not_change_module(self):
+        original = Module.objects.values().get(pk=self.module.pk)
+        maintenance = Maintenance.objects.create(module=self.module, **self.content)
+        self.assertEqual(Module.objects.values().get(pk=self.module.pk), original)
+
+        maintenance.module_offline_at = timezone.now()
+        maintenance.fallback_url = "https://amsterdam.nl/maintenance"
+        maintenance.app_reason = "New reason"
+        maintenance.button_label = "New label"
+        maintenance.save()
+
+        self.assertEqual(Module.objects.values().get(pk=self.module.pk), original)
 
 
 class TestModuleModel(TestCase):

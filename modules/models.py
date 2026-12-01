@@ -72,6 +72,40 @@ class Module(models.Model):
             self.note = None
 
 
+class Maintenance(models.Model):
+    class Meta:
+        verbose_name = "Onderhoud"
+        verbose_name_plural = "Onderhoud"
+
+    module = models.ForeignKey(Module, on_delete=models.PROTECT)
+    notification_center_at = models.DateTimeField(
+        "Aankondiging in berichtencentrum op", blank=True, null=True
+    )
+    module_notice_at = models.DateTimeField("Modulemelding op", blank=True, null=True)
+    module_offline_at = models.DateTimeField("Module offline op", blank=True, null=True)
+    notification_message = models.TextField("Bericht in berichtencentrum")
+    module_notice_text = models.TextField("Tekst modulemelding")
+    fallback_url = models.URLField(
+        max_length=500,
+        blank=True,
+        null=True,
+        help_text="URL om als backup te gebruiken.",
+    )
+    app_reason = models.CharField(
+        "App reden",
+        max_length=500,
+        blank=True,
+        null=True,
+        help_text="Rede voor status wijziging. Zichtbaar in de app.",
+    )
+    button_label = models.CharField(
+        "Knop label",
+        max_length=150,
+        default="Bekijk op Amsterdam.nl",
+        help_text="Label voor de knop die naar de fallback URL verwijst.",
+    )
+
+
 class ModuleVersion(models.Model):
     """Module version definition"""
 
