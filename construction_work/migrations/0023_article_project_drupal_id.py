@@ -3,6 +3,11 @@ from django.db import migrations, models
 
 
 def reset_project_contact_sequence(apps, schema_editor):
+    """
+    New Drupal contacts do not have an ID (from Drupal).
+    This function resets the sequence for the ProjectContact model to ensure
+    that new entries get the correct auto-incremented ID.
+    """
     project_contact = apps.get_model("construction_work", "ProjectContact")
     sequence_reset_sql = schema_editor.connection.ops.sequence_reset_sql(
         no_style(), [project_contact]
