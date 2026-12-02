@@ -307,7 +307,7 @@ def store_image(
             image_data.get("url"),
             description=image_data.get("alt"),
         )
-    except HTTPError as e:
+    except (HTTPError, ValueError) as e:
         logger.error(f"Error getting or uploading image: {e}")
         return [], []
 

@@ -85,7 +85,7 @@ def transform(extracted_data: dict[str, list[dict]]) -> list[dict]:
                 ),
             }
         )
-    return transformed
+    return list({article["foreign_id"]: article for article in transformed}.values())
 
 
 def get_article_properties(
