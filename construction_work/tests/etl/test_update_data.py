@@ -16,6 +16,57 @@ from construction_work.models.project_models import Project
 
 
 class ExtractTransformLoadTestCase(SimpleTestCase):
+    def test_skips_articles_without_ids_before_transforming(self):
+        invalid_articles = [
+            {"title": "Missing ID", "path": "/missing-id"},
+            {"id": None, "title": "Null ID", "path": "/null-id"},
+            {"title": "Title only"},
+            {"path": "/path-only"},
+            {},
+        ]
+        extracted = {
+            "projects": [{"id": 101}],
+            "news_articles": {501: [{"id": 201}, *invalid_articles]},
+            "work_articles": {502: [*invalid_articles, {"id": 202}, {"id": 201}]},
+        }
+        transformed = {"projects": [{"id": 101}], "articles": []}
+
+        with (
+            mock.patch.object(
+                update_data,
+                "get_all_drupal_projects_with_content",
+                return_value=extracted,
+            ),
+            mock.patch.object(
+                update_data, "transform_data", return_value=transformed
+            ) as transform,
+            mock.patch.object(update_data, "load_data") as load,
+            self.assertLogs(
+                "construction_work.etl.update_data", level="WARNING"
+            ) as logs,
+        ):
+            result = update_data.extract_transform_load()
+
+        self.assertEqual(result, ([101], [201, 202]))
+        transform.assert_called_once_with(
+            {
+                "projects": [{"id": 101}],
+                "news_articles": {501: [{"id": 201}]},
+                "work_articles": {502: [{"id": 202}, {"id": 201}]},
+            }
+        )
+        load.assert_called_once_with(transformed)
+        self.assertEqual(len(logs.output), 10)
+        for value in (
+            "Missing ID",
+            "/missing-id",
+            "Null ID",
+            "/null-id",
+            "Title only",
+            "/path-only",
+        ):
+            self.assertTrue(any(value in line for line in logs.output), value)
+
     def test_extract_transform_load(self):
         extracted = {
             "projects": [{"id": 101}],

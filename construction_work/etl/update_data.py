@@ -28,6 +28,18 @@ def extract_transform_load():
     extracted_data = get_all_drupal_projects_with_content()
     logger.info("Extracted data from DvO")
 
+    for article_group in ("news_articles", "work_articles"):
+        for paragraph_id, articles in extracted_data[article_group].items():
+            valid_articles = []
+            for article in articles:
+                if article.get("id") is None:
+                    logger.warning(
+                        f"Skipping article without an ID: title={article.get('title')}, path={article.get('path')} from paragraphid {paragraph_id}",
+                    )
+                    continue
+                valid_articles.append(article)
+            extracted_data[article_group][paragraph_id] = valid_articles
+
     # get project ids from extracted data
     found_project_ids = [project["id"] for project in extracted_data["projects"]]
     found_article_ids = list(
