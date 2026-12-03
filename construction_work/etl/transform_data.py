@@ -13,6 +13,7 @@ from django.utils import timezone
 from construction_work.etl.extract_data import (
     extract_news_and_work_paragraph_id_from_project,
 )
+from core.utils.dvo_utils import make_source_urls_absolute
 
 logger = logging.getLogger(__name__)
 
@@ -112,7 +113,7 @@ def _transform_project(
                     section_contacts, body = _transform_contact_content(body)
                     contacts.extend(section_contacts)
                 section = {
-                    "body": body,
+                    "body": make_source_urls_absolute(body),
                     "links": (
                         _links(block.get("items", []))
                         if typename == "ParagraphDdsLinkList"
@@ -218,7 +219,7 @@ def _transform_article(
         "id": article.get("id"),
         "title": article.get("title"),
         "intro": article.get("summaryShort"),
-        "body": body,
+        "body": make_source_urls_absolute(body),
         "type": article_type,
         "url": article.get("path"),
         "creation_date": _parse_datetime(article.get("publicationDate")),
@@ -363,9 +364,12 @@ def _transform_contact_content(body: str) -> tuple[list[dict[str, Any]], str]:
 
 def _transform_timeline_item(item: Mapping[str, Any]) -> dict[str, Any]:
     """Convert a progress-list item and its nested items to loader fields."""
+    description = item.get("description")
     return {
         "title": item.get("title"),
-        "body": item.get("description"),
+        "body": make_source_urls_absolute(description)
+        if description is not None
+        else None,
         "collapsed": item.get("initiallyCollapsed"),
         "items": [
             _transform_timeline_item(child) for child in item.get("items", []) or []

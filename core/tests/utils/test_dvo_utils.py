@@ -5,7 +5,8 @@ from unittest.mock import AsyncMock, patch
 
 import aiohttp
 from aioresponses import aioresponses
-from django.test import override_settings
+from bs4 import BeautifulSoup
+from django.test import SimpleTestCase, override_settings
 
 from core.testing_aioresponses import patch_client_response_init
 from core.utils.dvo_utils import (
@@ -15,11 +16,80 @@ from core.utils.dvo_utils import (
     DvORequestError,
     DvOResponseError,
     _get_rate_limit_retry_delay,
+    make_source_urls_absolute,
 )
 
 patch_client_response_init()
 
 API_URL = "https://dvo.example/graphql"
+
+
+class DvOContentTestCase(SimpleTestCase):
+    @override_settings(DVO_URL="https://dvo.example.test")
+    def test_make_source_urls_absolute_rewrites_srcset_candidates(self):
+        body = (
+            '<picture><source srcset="/small.jpg 1x, /large.jpg 2x">'
+            '<img src="/image%20name.jpg?itok=abc"></picture>'
+        )
+
+        result = make_source_urls_absolute(body)
+
+        self.assertEqual(
+            result,
+            '<picture><source srcset="https://dvo.example.test/small.jpg 1x, '
+            'https://dvo.example.test/large.jpg 2x"/>'
+            '<img src="https://dvo.example.test/image%20name.jpg?itok=abc"/></picture>',
+        )
+
+    @override_settings(DVO_URL="https://dvo.example.test")
+    def test_make_source_urls_absolute_preserves_absolute_urls(self):
+        body = (
+            '<source srcset="https://cdn.example.test/image.jpg 1x">'
+            '<img src="https://cdn.example.test/image.jpg">'
+        )
+
+        self.assertEqual(
+            make_source_urls_absolute(body),
+            '<source srcset="https://cdn.example.test/image.jpg 1x"/>'
+            '<img src="https://cdn.example.test/image.jpg"/>',
+        )
+
+    @override_settings(DVO_URL="https://dvo.example.test")
+    def test_make_source_urls_absolute_preserves_encoded_paths_and_descriptors(self):
+        body = (
+            "<picture><source srcset='"
+            "/sites/default/files/bomen%20Molenwijk.jpg?itok=abc 400w,\n"
+            "images/large.jpg?itok=def 800w' media='(max-width: 600px)'>"
+            "</source></picture>"
+        )
+
+        result = BeautifulSoup(make_source_urls_absolute(body), "html.parser")
+        source = result.select_one("source")
+
+        self.assertEqual(
+            source["srcset"],
+            "https://dvo.example.test/sites/default/files/"
+            "bomen%20Molenwijk.jpg?itok=abc 400w, "
+            "https://dvo.example.test/images/large.jpg?itok=def 800w",
+        )
+        self.assertEqual(source["media"], "(max-width: 600px)")
+
+    def test_make_source_urls_absolute_handles_missing_and_empty_srcsets(self):
+        for body in (
+            "",
+            "<p>No image</p>",
+            '<source srcset="">',
+            "<source>",
+            '<img src="">',
+            "<img>",
+        ):
+            with self.subTest(body=body):
+                result = make_source_urls_absolute(body)
+
+                self.assertEqual(
+                    BeautifulSoup(result, "html.parser"),
+                    BeautifulSoup(body, "html.parser"),
+                )
 
 
 class DvOClientTestCase(unittest.IsolatedAsyncioTestCase):

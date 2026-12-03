@@ -3,8 +3,10 @@ from copy import deepcopy
 from django.test import SimpleTestCase, override_settings
 
 from construction_work.etl.transform_data import (
+    _transform_article,
     _transform_contact_content,
     _transform_project,
+    _transform_timeline_item,
     transform_data,
 )
 from construction_work.tests.mock_data import extracted_data
@@ -15,6 +17,96 @@ from construction_work.tests.mock_data import extracted_data
     DVO_URL="https://source.example.invalid",
 )
 class TransformDataTestCase(SimpleTestCase):
+    def test_project_section_bodies_use_absolute_source_urls(self):
+        body = '<picture><source srcset="/image.jpg 1x"></picture>'
+        expected = (
+            '<picture><source srcset="https://source.example.invalid/'
+            'image.jpg 1x"/></picture>'
+        )
+        for typename, section_type in (
+            ("ParagraphDdsRichText", "what"),
+            ("ParagraphDdsLinkList", "work"),
+            ("ParagraphDdsRichText", "contact"),
+        ):
+            with self.subTest(typename=typename, section_type=section_type):
+                project = {
+                    "content": [
+                        {
+                            "rows": [
+                                {
+                                    "content": [
+                                        {
+                                            "__typename": typename,
+                                            "contentIndication": section_type,
+                                            "content": body,
+                                        }
+                                    ]
+                                }
+                            ]
+                        }
+                    ]
+                }
+
+                result = _transform_project(project)
+
+                self.assertEqual(result["sections"][section_type][0]["body"], expected)
+
+    def test_article_bodies_use_absolute_source_urls(self):
+        article = {
+            "content": [
+                {
+                    "rows": [
+                        {
+                            "content": [
+                                {"content": "<p>Article</p>"},
+                                {
+                                    "content": '<source srcset="/image.jpg 1x, /large.jpg 2x">'
+                                },
+                                {"content": '<img src="/image.jpg">'},
+                            ]
+                        }
+                    ]
+                }
+            ]
+        }
+        for article_type in ("news", "work"):
+            with self.subTest(article_type=article_type):
+                result = _transform_article(article, article_type)
+
+                self.assertEqual(
+                    result["body"],
+                    '<p>Article</p><source srcset="https://source.example.invalid/'
+                    'image.jpg 1x, https://source.example.invalid/large.jpg 2x"/>'
+                    '<img src="https://source.example.invalid/image.jpg"/>',
+                )
+
+    def test_timeline_bodies_use_absolute_source_urls_recursively(self):
+        item = {
+            "description": '<source srcset="/parent.jpg 1x">',
+            "items": [
+                {"description": '<source srcset="/child.jpg 1x">'},
+                {"description": None},
+                {"description": ""},
+                {},
+            ],
+        }
+
+        result = _transform_timeline_item(item)
+
+        self.assertEqual(
+            result["body"],
+            '<source srcset="https://source.example.invalid/parent.jpg 1x"/>',
+        )
+        self.assertEqual(
+            [child["body"] for child in result["items"]],
+            [
+                '<source srcset="https://source.example.invalid/child.jpg 1x"/>',
+                None,
+                "",
+                None,
+            ],
+        )
+
     def test_transforms_extraction_shape_for_ingestion(self):
         extracted_payload = deepcopy(extracted_data.MOCK_DATA)
 
