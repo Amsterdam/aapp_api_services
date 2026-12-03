@@ -1,5 +1,5 @@
 QUERY = """
-query NewsView($paragraphId: Int!, $page: Int!) {
+query NewsArticles($paragraphId: Int!, $page: Int!) {
   view(paragraphId: $paragraphId, page: $page) {
     name
    ... on View {

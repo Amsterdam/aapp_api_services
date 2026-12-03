@@ -1,5 +1,5 @@
 QUERY = """
-query ConstructionWorkProjectsWithDetails($paragraphId: Int!, $page: Int!) {
+query ProjectsWithDetails($paragraphId: Int!, $page: Int!) {
   view(paragraphId: $paragraphId, page: $page) {
     name
     pagination {
