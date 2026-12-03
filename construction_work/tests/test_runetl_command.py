@@ -8,6 +8,7 @@ from construction_work.models.article_models import Article
 from core.utils.dvo_utils import DvORequestError
 
 
+@override_settings(RUN_GARBAGE_COLLECTOR=True)
 class RunETLCommandTestCase(SimpleTestCase):
     @override_settings(SEND_ETL_NOTIFICATIONS=False)
     def test_first_run_skips_notifications(self):

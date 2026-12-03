@@ -30,4 +30,5 @@ class Command(BaseCommand):
         if settings.SEND_ETL_NOTIFICATIONS:
             send_article_notifications(current_article_ids, found_articles)
 
-        garbage_collector(found_projects, found_articles)
+        if settings.RUN_GARBAGE_COLLECTOR:
+            garbage_collector(found_projects, found_articles)
