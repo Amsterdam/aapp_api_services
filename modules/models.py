@@ -110,20 +110,32 @@ class Maintenance(models.Model):
         super().clean()
 
         errors = {}
+        now = timezone.now()
+        previous = (
+            type(self)
+            .objects.filter(pk=self.pk)
+            .values("notification_center_at", "notification_message")
+            .first()
+            if self.pk
+            else None
+        )
         if (
-            self.notification_center_at
-            and self.notification_center_at <= timezone.now()
+            previous
+            and previous["notification_center_at"]
+            and previous["notification_center_at"] <= now
         ):
-            previous_date = (
-                type(self)
-                .objects.filter(pk=self.pk)
-                .values_list("notification_center_at", flat=True)
-                .first()
-            )
-            if self.notification_center_at != previous_date:
+            if self.notification_center_at != previous["notification_center_at"]:
                 errors["notification_center_at"] = (
-                    "De aankondigingsdatum mag niet in het verleden liggen."
+                    "De aankondigingsdatum kan niet meer worden gewijzigd na verzending."
                 )
+            if self.notification_message != previous["notification_message"]:
+                errors["notification_message"] = (
+                    "Het bericht kan niet meer worden gewijzigd na verzending."
+                )
+        elif self.notification_center_at and self.notification_center_at <= now:
+            errors["notification_center_at"] = (
+                "De aankondigingsdatum mag niet in het verleden liggen."
+            )
         if (
             self.notification_center_at
             and not (self.notification_message or "").strip()

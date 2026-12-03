@@ -183,12 +183,21 @@ class TestMaintenanceAdmin(TestCase):
             self.assertEqual(maintenance.app_reason, "Gewijzigde reden")
             self.assertFalse(ScheduledNotification.objects.exists())
 
-            maintenance.notification_center_at = self.future_date + timedelta(days=2)
-            self.save_maintenance(maintenance)
-            self.assertEqual(
-                ScheduledNotification.objects.get().scheduled_for,
-                maintenance.notification_center_at,
+            new_date = self.future_date + timedelta(days=2)
+            form = admin_instance.get_form(self.request, obj=maintenance)(
+                data={
+                    **form.data,
+                    "notification_center_at_0": new_date.strftime("%Y-%m-%d"),
+                    "notification_center_at_1": new_date.strftime("%H:%M"),
+                    "notification_message": "Gewijzigde aankondiging",
+                },
+                instance=maintenance,
             )
+            self.assertFalse(form.is_valid())
+            self.assertEqual(
+                set(form.errors), {"notification_center_at", "notification_message"}
+            )
+            self.assertFalse(ScheduledNotification.objects.exists())
 
 
 class TestNotificationAdmin(TestCase):

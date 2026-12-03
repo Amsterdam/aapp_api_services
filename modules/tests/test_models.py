@@ -49,6 +49,28 @@ class TestMaintenanceModel(TestCase):
             maintenance.full_clean()
         self.assertEqual(set(error.exception.message_dict), {"notification_center_at"})
 
+    def test_sent_notification_date_and_message_cannot_be_changed(self):
+        past_date = timezone.now() - timedelta(days=1)
+        maintenance = baker.make(
+            Maintenance,
+            module=self.module,
+            **self.content,
+            notification_center_at=past_date,
+        )
+        for field, value in (
+            ("notification_center_at", timezone.now() + timedelta(days=1)),
+            ("notification_center_at", past_date - timedelta(hours=1)),
+            ("notification_center_at", None),
+            ("notification_message", "Changed announcement"),
+            ("notification_message", ""),
+        ):
+            with self.subTest(field=field, value=value):
+                maintenance.refresh_from_db()
+                setattr(maintenance, field, value)
+                with self.assertRaises(ValidationError) as error:
+                    maintenance.full_clean()
+                self.assertEqual(set(error.exception.message_dict), {field})
+
     def test_persists_all_fields_and_protects_linked_module(self):
         now = timezone.now()
         values = {
