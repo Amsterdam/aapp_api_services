@@ -27,27 +27,31 @@ API_URL = "https://dvo.example/graphql"
 class DvOContentTestCase(SimpleTestCase):
     @override_settings(DVO_URL="https://dvo.example.test")
     def test_make_source_urls_absolute_rewrites_srcset_candidates(self):
-        body = '<picture><source srcset="/small.jpg 1x, /large.jpg 2x"></picture>'
+        body = (
+            '<picture><source srcset="/small.jpg 1x, /large.jpg 2x">'
+            '<img src="/image%20name.jpg?itok=abc"></picture>'
+        )
 
         result = make_source_urls_absolute(body)
 
         self.assertEqual(
             result,
             '<picture><source srcset="https://dvo.example.test/small.jpg 1x, '
-            'https://dvo.example.test/large.jpg 2x"/></picture>',
+            'https://dvo.example.test/large.jpg 2x"/>'
+            '<img src="https://dvo.example.test/image%20name.jpg?itok=abc"/></picture>',
         )
 
     @override_settings(DVO_URL="https://dvo.example.test")
     def test_make_source_urls_absolute_preserves_absolute_urls(self):
         body = (
             '<source srcset="https://cdn.example.test/image.jpg 1x">'
-            '<img src="/image.jpg">'
+            '<img src="https://cdn.example.test/image.jpg">'
         )
 
         self.assertEqual(
             make_source_urls_absolute(body),
             '<source srcset="https://cdn.example.test/image.jpg 1x"/>'
-            '<img src="/image.jpg"/>',
+            '<img src="https://cdn.example.test/image.jpg"/>',
         )
 
     @override_settings(DVO_URL="https://dvo.example.test")
@@ -71,7 +75,14 @@ class DvOContentTestCase(SimpleTestCase):
         self.assertEqual(source["media"], "(max-width: 600px)")
 
     def test_make_source_urls_absolute_handles_missing_and_empty_srcsets(self):
-        for body in ("", "<p>No image</p>", '<source srcset="">', "<source>"):
+        for body in (
+            "",
+            "<p>No image</p>",
+            '<source srcset="">',
+            "<source>",
+            '<img src="">',
+            "<img>",
+        ):
             with self.subTest(body=body):
                 result = make_source_urls_absolute(body)
 

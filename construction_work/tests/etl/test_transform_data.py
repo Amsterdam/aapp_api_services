@@ -62,6 +62,7 @@ class TransformDataTestCase(SimpleTestCase):
                                 {
                                     "content": '<source srcset="/image.jpg 1x, /large.jpg 2x">'
                                 },
+                                {"content": '<img src="/image.jpg">'},
                             ]
                         }
                     ]
@@ -75,7 +76,8 @@ class TransformDataTestCase(SimpleTestCase):
                 self.assertEqual(
                     result["body"],
                     '<p>Article</p><source srcset="https://source.example.invalid/'
-                    'image.jpg 1x, https://source.example.invalid/large.jpg 2x"/>',
+                    'image.jpg 1x, https://source.example.invalid/large.jpg 2x"/>'
+                    '<img src="https://source.example.invalid/image.jpg"/>',
                 )
 
     def test_timeline_bodies_use_absolute_source_urls_recursively(self):

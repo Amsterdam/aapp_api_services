@@ -44,6 +44,11 @@ def make_source_urls_absolute(body: str) -> str:
 
         source["srcset"] = ", ".join(candidates)
 
+    for image in soup.select("img[src]"):
+        src = image.get("src")
+        if isinstance(src, str) and src:
+            image["src"] = construct_image_url(src)
+
     return str(soup)
 
 
