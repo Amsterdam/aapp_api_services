@@ -7,6 +7,7 @@ from django.contrib.postgres.fields import ArrayField
 from django.db import models, transaction
 from django.db.models import ForeignKey
 from django.forms import ValidationError
+from django.utils import timezone
 
 from core.validators import AappDeeplinkValidator
 from modules.icons import ModuleIconPath
@@ -109,6 +110,20 @@ class Maintenance(models.Model):
         super().clean()
 
         errors = {}
+        if (
+            self.notification_center_at
+            and self.notification_center_at <= timezone.now()
+        ):
+            previous_date = (
+                type(self)
+                .objects.filter(pk=self.pk)
+                .values_list("notification_center_at", flat=True)
+                .first()
+            )
+            if self.notification_center_at != previous_date:
+                errors["notification_center_at"] = (
+                    "De aankondigingsdatum mag niet in het verleden liggen."
+                )
         if (
             self.notification_center_at
             and not (self.notification_message or "").strip()

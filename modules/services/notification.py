@@ -5,9 +5,38 @@ from core.services.notification_service import (
     AbstractNotificationService,
     NotificationData,
 )
-from modules.models import Notification, TestDevice
+from modules.models import Maintenance, Notification, TestDevice
 
 logger = logging.getLogger(__name__)
+
+
+class MaintenanceNotificationService(AbstractNotificationService):
+    def __init__(self, module_slug: str):
+        self.module_slug = module_slug
+        self.notification_type = f"{self.module_slug}:maintenance"
+        super().__init__()
+
+    def send(self, maintenance: Maintenance):
+        if maintenance.notification_center_at is None:
+            raise ValueError("Maintenance must have a notification date")
+        self.upsert(
+            notification=NotificationData(
+                title="Onderhoud",
+                message=maintenance.notification_message,
+                make_push=False,
+            ),
+            scheduled_for=maintenance.notification_center_at,
+            identifier=self._create_identifier(maintenance.pk),
+            send_all_devices=True,
+        )
+
+    def delete_maintenance_notification(self, maintenance: Maintenance):
+        self.delete_scheduled_notification(self._create_identifier(maintenance.pk))
+
+    def _create_identifier(self, maintenance_id: int) -> str:
+        if not maintenance_id:
+            raise ValueError("Maintenance must be saved before scheduling")
+        return f"{self.module_slug}_maintenance_{maintenance_id}"
 
 
 class NotificationService(AbstractNotificationService):

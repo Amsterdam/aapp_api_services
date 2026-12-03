@@ -8,8 +8,11 @@ The modules service manages app modules, their versions, app releases, and gener
   - a notification is visible in the notification center without push. (about 1 week before maintenance)
   - a alert is visible within a module (about 2 days before maintenance).
   - the module is offline during the maintenance: information is shown.
-- The stages above describe the intended workflow. The Maintenance admin page currently only stores their dates and content; automatic notifications will be implemented later on, module alerts and offline transitions are later passed to the frontend.
+- Setting a notification-center date schedules an announcement for all registered devices. Its title is "Onderhoud", its content is the entered message, its module is the maintenance module, and its notification type is `<module>:maintenance`. No push notification is sent.
+- Changing a future announcement's date or message updates the scheduled notification. Clearing the date or deleting the maintenance announcement cancels the scheduled notification, including when announcements are deleted in bulk.
+- New or changed announcement dates must be in the future. Other maintenance details can still be edited after the notification has been delivered, without sending it again. 
+- Module alerts and offline transitions are later passed to the frontend.
 - Each maintenance date keeps its calendar picker, with a time picker that allows any hour and minute.
-- All maintenance dates are optional. A notification-center announcement date8 requires its message, and a module notice date requires its notice text.
+- All maintenance dates are optional. A notification-center announcement date requires its message, and a module notice date requires its notice text.
 - An offline date does not require an app reason or fallback URL.
 - Saving maintenance does not change the information stored in the Modules table.

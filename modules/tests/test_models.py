@@ -31,6 +31,24 @@ class TestMaintenanceModel(TestCase):
             "module_notice_text": "Temporarily unavailable",
         }
 
+    def test_new_and_changed_notification_dates_cannot_be_in_the_past(self):
+        maintenance = baker.prepare(
+            Maintenance,
+            module=self.module,
+            **self.content,
+            notification_center_at=timezone.now() - timedelta(hours=1),
+        )
+        with self.assertRaises(ValidationError) as error:
+            maintenance.full_clean()
+        self.assertEqual(set(error.exception.message_dict), {"notification_center_at"})
+
+        maintenance.notification_center_at = timezone.now() + timedelta(days=1)
+        maintenance.save()
+        maintenance.notification_center_at = timezone.now() - timedelta(hours=1)
+        with self.assertRaises(ValidationError) as error:
+            maintenance.full_clean()
+        self.assertEqual(set(error.exception.message_dict), {"notification_center_at"})
+
     def test_persists_all_fields_and_protects_linked_module(self):
         now = timezone.now()
         values = {
@@ -80,7 +98,7 @@ class TestMaintenanceModel(TestCase):
                 with self.subTest(date_field=date_field, text=text):
                     values = {
                         **self.content,
-                        "notification_center_at": timezone.now(),
+                        "notification_center_at": timezone.now() + timedelta(days=1),
                         "module_notice_at": timezone.now(),
                         text_field: text,
                     }
