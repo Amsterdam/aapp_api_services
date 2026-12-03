@@ -148,7 +148,7 @@ def get_liveblog_messages(blog_entries: list[dict]) -> list[dict]:
         title = entry.get("title")
         date_string = entry.get("dateTime")
         body = "".join(
-            decode_and_strip_outer_div(content.get("text"))
+            decode_and_strip_outer_div(content.get("content"))
             for content in (entry.get("content") or [])
         )
 

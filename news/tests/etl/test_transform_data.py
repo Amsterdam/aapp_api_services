@@ -1,3 +1,5 @@
+from copy import deepcopy
+
 from django.test import TestCase, override_settings
 
 from news.etl.transform_data import (
@@ -78,7 +80,7 @@ class TransformDataTest(TestCase):
         tags = [
             {"id": 531, "name": "Nieuws — Nieuws"},
             {"id": 123, "name": "Nieuws"},
-            {"id": 781, "name": "Nieuws stadsdeel West"},
+            {"id": 1663, "name": "Nieuws stadsdeel West"},
             {"id": 827, "name": "01 Eindredacteur - Nieuws"},
         ]
         properties = get_article_properties(tags, type="News")
@@ -150,38 +152,100 @@ class TransformDataTest(TestCase):
         self.assertEqual(len(liveblog_messages), len(blog_entries))
 
     @override_settings(DVO_URL="https://dvo.example.test")
-    def test_get_liveblog_messages_uses_first_image_across_content_blocks(self):
-        blog_entries = [
-            {
-                "content": [
-                    {
-                        "text": '<div class="dds-prose"><p class="dds-paragraph"><span>Lorem ipsum dolor sit amet</span></p></div>'
+    def test_transform_blog(self):
+        article = deepcopy(BLOG_ARTICLE_368)
+
+        transformed = transform([article])
+
+        self.assertEqual(
+            transformed,
+            [
+                {
+                    "foreign_id": 368,
+                    "type": "Blog",
+                    "title": "Demo | 01-10-2026 | Liveblog",
+                    "article_body": "",
+                    "summary": BLOG_ARTICLE_368["summaryShort"],
+                    "intro": None,
+                    "in_all_news": False,
+                    "is_highlight": False,
+                    "is_liveblog": True,
+                    "is_district": False,
+                    "district": None,
+                    "url": "https://dvo.acc.amsterdam.nl/demo-01-10-2026-liveblog",
+                    "creation_datetime": "2026-11-01T08:27:17",
+                    "modification_datetime": "2026-11-01T08:27:17",
+                    "publication_datetime": "2026-11-01T08:27:17",
+                    "expiration_datetime": None,
+                    "image": {
+                        "url": "https://dvo.example.test/sites/default/files/pages/1076640/muurkunst-camuslaan.jpg",
+                        "alt": "muurkunst camuslaan",
+                        "description": None,
                     },
-                    {
-                        "text": '<div class="dds-prose"><p class="dds-paragraph">Sed commodo volutpat nibh sed ullamcorper.</p></div>',
-                        "image": [
-                            {
-                                "src": "/image.jpg",
-                                "alt": "Image alt",
-                                "description": "Image description",
-                            }
-                        ],
-                    },
-                ]
-            }
+                    "is_active_liveblog": False,
+                    "liveblog_messages": [
+                        {
+                            "title": "Derde liveblog bericht",
+                            "creation_datetime": "2026-10-27T10:38:47",
+                            "body": '<p class="dds-paragraph">Nulla mauris sem.</p>',
+                            "image": {
+                                "url": "https://dvo.example.test/sites/default/files/2026-09/some-image.png",
+                                "alt": "Historische foto ...gracht",
+                                "description": "Bijschrift Historische foto ...gracht",
+                            },
+                        },
+                        {
+                            "title": "Tweede liveblog bericht",
+                            "creation_datetime": "2026-10-05T15:03:50",
+                            "body": '<p class="dds-paragraph">Cras enim ipsum.</p>',
+                            "image": None,
+                        },
+                        {
+                            "title": "Eerste liveblog bericht",
+                            "creation_datetime": "2026-10-05T15:02:55",
+                            "body": (
+                                '<p class="dds-paragraph">Lorem ipsum.\u00a0</p>'
+                                '<p class="dds-paragraph"><strong>Dikgedrukt</strong></p>'
+                                '<p class="dds-paragraph">Morbi bibendum.</p>'
+                            ),
+                            "image": {
+                                "url": "https://dvo.example.test/sites/default/files/pages/775631/other-image.jpg",
+                                "alt": "some image",
+                                "description": None,
+                            },
+                        },
+                    ],
+                }
+            ],
+        )
+
+    @override_settings(DVO_URL="https://dvo.example.test")
+    def test_get_liveblog_messages_with_separate_rich_text_and_media_blocks(self):
+        entry = deepcopy(BLOG_ARTICLE_368["blogEntries"][0])
+        first_image = entry["content"][1]
+        second_image = deepcopy(BLOG_ARTICLE_368["blogEntries"][2]["content"][1])
+        entry["content"] = [
+            first_image,
+            {"content": '<div class="dds-prose"><p>First &amp; second</p></div>'},
+            {"content": None},
+            {"content": '<div class="dds-prose"><p><strong>Third</strong></p></div>'},
+            second_image,
         ]
 
-        message = get_liveblog_messages(blog_entries)[0]
+        messages = get_liveblog_messages([entry])
 
         self.assertEqual(
-            message["body"],
-            '<p class="dds-paragraph"><span>Lorem ipsum dolor sit amet</span></p><p class="dds-paragraph">Sed commodo volutpat nibh sed ullamcorper.</p>',
-        )
-        self.assertEqual(
-            message["image"],
-            {
-                "url": "https://dvo.example.test/image.jpg",
-                "alt": "Image alt",
-                "description": "Image description",
-            },
+            messages,
+            [
+                {
+                    "title": "Derde liveblog bericht",
+                    "creation_datetime": "2026-10-27T10:38:47",
+                    "body": "<p>First & second</p><p><strong>Third</strong></p>",
+                    "image": {
+                        "url": "https://dvo.example.test/sites/default/files/2026-09/some-image.png",
+                        "alt": "Historische foto ...gracht",
+                        "description": "Bijschrift Historische foto ...gracht",
+                    },
+                }
+            ],
         )

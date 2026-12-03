@@ -22,37 +22,39 @@ query BlogFullContent($nodeID: Int!) {
               description
             }
           }
-          blogEntries {
-            ... on ParagraphBlogEntry {
+        blogEntries {
+        ... on ParagraphBlogEntry {
+          id
+          title
+          dateTime
+          content {
+            ... on ParagraphDdsRichText {
               id
-              title
-              dateTime
-              content {
-                ... on ParagraphTextAndImage {
-                  id
-                  text
-                  style
-                  position
-                  image_style
-                  image_caption
-                  image {
-                    ... on MediaInterface {
-                      ... on Image {
-                        id
-                        name
-                        src
-                        width
-                        height
-                        alt
-                        description
-                      }
-                    }
+              content
+            }
+            ... on ParagraphDdsMedia {
+              id
+              image {
+                ... on MediaInterface {
+                  ... on Image {
+                    id
+                    name
+                    src
+                    width
+                    height
+                    alt
+                    description
                   }
                 }
               }
             }
           }
         }
+      }
+                 
+          
+        }
   }
 }
+
 """
