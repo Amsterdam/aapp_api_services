@@ -68,6 +68,10 @@ query NewsBlogsWithContent($paragraphId: Int!, $page: Int!) {
           title
           dateTime
           content {
+            ... on ParagraphDdsRichText {
+              id
+              content
+            }
             ... on ParagraphDdsMedia {
               id
               image {
@@ -83,12 +87,6 @@ query NewsBlogsWithContent($paragraphId: Int!, $page: Int!) {
                   }
                 }
               }
-
-            }
-            ... on ParagraphDdsRichText{
-              content
-              contentIndication
-              id
             }
           }
         }

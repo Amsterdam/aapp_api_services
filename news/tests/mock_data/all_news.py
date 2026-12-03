@@ -87,7 +87,6 @@ BLOG_ARTICLE_368 = {
     ],
     "summaryShort": "Lorem ipsum dolor sit amet, consectetur adipiscing elit. Suspendisse interdum mi velit, at facilisis nulla blandit ac. Praesent elementum tellus diam, aliquet bibendum erat pretium id. Etiam vitae ex nec quam scelerisque ultricies. Curabitur blandit gravida tellus, ac ullamcorper ex fermentum molestie. Mauris nec ligula sapien. Fusce faucibusodio purus, eget dapibus massa lacinia non. Cras rutrum eget lectus interdum dapibus.",
     "title": "Demo | 01-10-2026 | Liveblog",
-    "publicationDate": "2026-10-27T13:00:00",
     "changedDate": "2026-11-01T08:27:17",
     "displayChangedDate": False,
     "metaDescription": "Lorem ipsum dolor sit amet, consectetur adipiscing elit. Suspendisse interdum mi velit, at facilisis nulla blandit ac. Praesent elementum tellus diam, aliquet bibendum erat pretium id. Etiam vitae ex nec quam scelerisque ultricies. Curabitur blandit gravida tellus, ac ullamcorper ex fermentum molestie. Mauris nec ligula sapien. Fusce faucibusodio purus, eget dapibus massa lacinia non. Cras rutrum eget lectus interdum dapibus.",
@@ -95,74 +94,76 @@ BLOG_ARTICLE_368 = {
     "image": [
         {
             "name": "muurkunst camuslaan",
-            "src": "/sites/default/files/2026-09/69606-muurkunst-3-a-camuslaan-01-8feb2023-e-v-eis_1_.jpg",
+            "src": "/sites/default/files/pages/1076640/muurkunst-camuslaan.jpg",
             "alt": "muurkunst camuslaan",
+            "description": None,
         }
     ],
     "blogEntries": [
         {
-            "id": 5942,
-            "title": "Liveblog entry #3",
+            "id": 238242,
+            "title": "Derde liveblog bericht",
+            "dateTime": "2026-10-27T10:38:47",
             "content": [
                 {
-                    "id": 5941,
-                    "text": """<div class="dds-prose"><p class="dds-paragraph"><span>Lorem ipsum dolor sit amet, consectetur adipiscing elit. Suspendisse interdum mi velit, at facilisis nulla blandit ac. Praesent elementum tellus diam, aliquet bibendum erat pretium id. Etiam vitae ex nec quam scelerisque ultricies. Curabitur blandit gravida tellus, ac ullamcorper ex fermentum molestie. Mauris nec ligula sapien. Fusce faucibusodio purus, eget dapibus massa lacinia non. Cras rutrum eget lectus interdum dapibus. </span></p><p class="dds-paragraph"><span>Lorem ipsum dolor sit amet, consectetur adipiscing elit. Suspendisse interdum mi velit, at facilisis nulla blandit ac. Praesent elementum tellus diam, aliquet bibendum erat pretium id. Etiam vitae ex nec quam scelerisque ultricies. Curabitur blandit gravida tellus, ac ullamcorper ex fermentum molestie. Mauris nec ligula sapien. Fusce faucibusodio purus, eget dapibus massa lacinia non. Cras rutrum eget lectus interdum dapibus.</span></p></div>""",
-                    "style": "",
-                    "position": "right",
-                    "image_style": "cropped",
-                    "image_caption": None,
+                    "id": 241445,
+                    "content": '<div class="dds-prose"><p class="dds-paragraph">Nulla mauris sem.</p></div>',
+                    "contentIndication": None,
+                },
+                {
+                    "id": 241446,
                     "image": [
                         {
-                            "id": 126,
-                            "name": "scholen.jpg",
-                            "src": "/sites/default/files/pages/775631/scholen.jpg",
+                            "id": 68351,
+                            "name": "Historische foto ...gracht",
+                            "src": "/sites/default/files/2026-09/some-image.png",
+                            "width": 1448,
+                            "height": 1086,
+                            "alt": "Historische foto ...gracht",
+                            "description": "Bijschrift Historische foto ...gracht",
+                        }
+                    ],
+                },
+            ],
+        },
+        {
+            "id": 226016,
+            "title": "Tweede liveblog bericht",
+            "dateTime": "2026-10-05T15:03:50",
+            "content": [
+                {
+                    "id": 241447,
+                    "content": '<div class="dds-prose"><p class="dds-paragraph">Cras enim ipsum.</p></div>',
+                }
+            ],
+        },
+        {
+            "id": 226014,
+            "title": "Eerste liveblog bericht",
+            "dateTime": "2026-10-05T15:02:55",
+            "content": [
+                {
+                    "id": 241448,
+                    "content": (
+                        '<div class="dds-prose"><p class="dds-paragraph">Lorem ipsum.\u00a0</p>'
+                        '<p class="dds-paragraph"><strong>Dikgedrukt</strong></p>'
+                        '<p class="dds-paragraph">Morbi bibendum.</p></div>'
+                    ),
+                },
+                {
+                    "id": 241449,
+                    "image": [
+                        {
+                            "id": 68126,
+                            "name": "some image",
+                            "src": "/sites/default/files/pages/775631/other-image.jpg",
                             "width": 1000,
                             "height": 668,
-                            "alt": "scholen.jpg",
+                            "alt": "some image",
                             "description": None,
                         }
                     ],
-                }
-            ],
-        },
-        {
-            "id": 5940,
-            "title": "Liveblog entry #2",
-            "content": [
-                {
-                    "id": 5939,
-                    "text": """<div class="dds-prose"><p class="dds-paragraph"><span>Lorem ipsum dolor sit amet, consectetur adipiscing elit. Suspendisse interdum mi velit, at facilisis nulla blandit ac. Praesent elementum tellus diam, aliquet bibendum erat pretium id. Etiam vitae ex nec quam scelerisque ultricies. Curabitur blandit gravida tellus, ac ullamcorper ex fermentum molestie. Mauris nec ligula sapien. Fusce faucibusodio purus, eget dapibus massa lacinia non. Cras rutrum eget lectus interdum dapibus. </span></p><p class="dds-paragraph"><span>Lorem ipsum dolor sit amet, consectetur adipiscing elit. Suspendisse interdum mi velit, at facilisis nulla blandit ac. Praesent elementum tellus diam, aliquet bibendum erat pretium id. Etiam vitae ex nec quam scelerisque ultricies. Curabitur blandit gravida tellus, ac ullamcorper ex fermentum molestie. Mauris nec ligula sapien. Fusce faucibusodio purus, eget dapibus massa lacinia non. Cras rutrum eget lectus interdum dapibus.</span></p></div>""",
-                    "style": "",
-                    "position": "above",
-                    "image_style": "uncropped",
-                    "image_caption": None,
-                    "image": [],
-                }
-            ],
-        },
-        {
-            "id": 5938,
-            "title": "Liveblog entry #1",
-            "content": [
-                {
-                    "id": 5937,
-                    "text": """<div class="dds-prose"><p class="dds-paragraph"><span>Lorem ipsum dolor sit amet, consectetur adipiscing elit. Suspendisse interdum mi velit, at facilisis nulla blandit ac. Praesent elementum tellus diam, aliquet bibendum erat pretium id. Etiam vitae ex nec quam scelerisque ultricies. Curabitur blandit gravida tellus, ac ullamcorper ex fermentum molestie. Mauris nec ligula sapien. Fusce faucibusodio purus, eget dapibus massa lacinia non. Cras rutrum eget lectus interdum dapibus. </span></p><p class="dds-paragraph"><span>Lorem ipsum dolor sit amet, consectetur adipiscing elit. Suspendisse interdum mi velit, at facilisis nulla blandit ac. Praesent elementum tellus diam, aliquet bibendum erat pretium id. Etiam vitae ex nec quam scelerisque ultricies. Curabitur blandit gravida tellus, ac ullamcorper ex fermentum molestie. Mauris nec ligula sapien. Fusce faucibusodio purus, eget dapibus massa lacinia non. Cras rutrum eget lectus interdum dapibus.</span></p></div>""",
-                    "style": "",
-                    "position": "left",
-                    "image_style": "cropped",
-                    "image_caption": None,
-                    "image": [
-                        {
-                            "id": 144,
-                            "name": "stadstekenaars-poster-outline-a0.jpg",
-                            "src": "/sites/default/files/pages/777543/stadstekenaars-poster-outline-a0.jpg",
-                            "width": 300,
-                            "height": 281,
-                            "alt": "Stadstekenaars",
-                            "description": None,
-                        }
-                    ],
-                }
+                },
             ],
         },
     ],
