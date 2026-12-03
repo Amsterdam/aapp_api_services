@@ -1,85 +1,104 @@
 from unittest import mock
 
-from django.test import TestCase
+from django.test import SimpleTestCase, TestCase
 from django.utils import timezone
 from model_bakery import baker
 
+from construction_work.etl import update_data
 from construction_work.etl.update_data import (
     _cleanup_inactive_projects,
     _deactivate_unseen_articles,
     _deactivate_unseen_projects,
-    extract_transform_load,
     garbage_collector,
 )
 from construction_work.models.article_models import Article
 from construction_work.models.project_models import Project
 
 
-def mock_get_all_iprox_items(url):
-    return [{"id": 1}, {"id": 2}, {"id": 3}]
+class ExtractTransformLoadTestCase(SimpleTestCase):
+    def test_skips_articles_without_ids_before_transforming(self):
+        invalid_articles = [
+            {"title": "Missing ID", "path": "/missing-id"},
+            {"id": None, "title": "Null ID", "path": "/null-id"},
+            {"title": "Title only"},
+            {"path": "/path-only"},
+            {},
+        ]
+        extracted = {
+            "projects": [{"id": 101}],
+            "news_articles": {501: [{"id": 201}, *invalid_articles]},
+            "work_articles": {502: [*invalid_articles, {"id": 202}, {"id": 201}]},
+        }
+        transformed = {"projects": [{"id": 101}], "articles": []}
 
+        with (
+            mock.patch.object(
+                update_data,
+                "get_all_drupal_projects_with_content",
+                return_value=extracted,
+            ),
+            mock.patch.object(
+                update_data, "transform_data", return_value=transformed
+            ) as transform,
+            mock.patch.object(update_data, "load_data") as load,
+            self.assertLogs(
+                "construction_work.etl.update_data", level="WARNING"
+            ) as logs,
+        ):
+            result = update_data.extract_transform_load()
 
-def mock_get_iprox_items_data(*args, **kwargs):
-    return [
-        {"id": 1, "data": "Project 1 Data"},
-        {"id": 2, "data": "Project 2 Data"},
-        {"id": 3, "data": "Project 3 Data"},
-    ]
-
-
-def mock_transform_func(data):
-    for item in data:
-        item["transformed"] = True
-    return data
-
-
-def mock_load_func(data):
-    pass
-
-
-class ExtractTransformLoadTestCase(TestCase):
-    @mock.patch(
-        "construction_work.etl.update_data.get_iprox_items_data",
-        side_effect=mock_get_iprox_items_data,
-    )
-    @mock.patch(
-        "construction_work.etl.update_data.get_all_iprox_items",
-        side_effect=mock_get_all_iprox_items,
-    )
-    def test_extract_transform_load(self, mock_get_all_items, mock_get_items_data):
-        iprox_url = "http://example.com/api"
-        result = extract_transform_load(
-            iprox_url=iprox_url,
-            transform_func=mock_transform_func,
-            load_func=mock_load_func,
+        self.assertEqual(result, ([101], [201, 202]))
+        transform.assert_called_once_with(
+            {
+                "projects": [{"id": 101}],
+                "news_articles": {501: [{"id": 201}]},
+                "work_articles": {502: [{"id": 202}, {"id": 201}]},
+            }
         )
+        load.assert_called_once_with(transformed)
+        self.assertEqual(len(logs.output), 10)
+        for value in (
+            "Missing ID",
+            "/missing-id",
+            "Null ID",
+            "/null-id",
+            "Title only",
+            "/path-only",
+        ):
+            self.assertTrue(any(value in line for line in logs.output), value)
 
-        mock_get_all_items.assert_called_once_with(iprox_url)
-        mock_get_items_data.assert_called_once_with(url=iprox_url, item_ids=[1, 2, 3])
+    def test_extract_transform_load(self):
+        extracted = {
+            "projects": [{"id": 101}],
+            "news_articles": {
+                501: [{"id": 201}, {"id": 202}],
+                502: [{"id": 201}, {"id": 203}],
+            },
+            "work_articles": {503: [{"id": 204}, {"id": 202}]},
+        }
+        transformed = {"projects": [{"id": 101}], "articles": []}
 
-        self.assertEqual(result, [1, 2, 3])
+        with (
+            mock.patch.object(
+                update_data,
+                "get_all_drupal_projects_with_content",
+                return_value=extracted,
+            ) as extract,
+            mock.patch.object(
+                update_data, "transform_data", return_value=transformed
+            ) as transform,
+            mock.patch.object(update_data, "load_data") as load,
+            self.assertLogs("construction_work.etl.update_data", level="INFO") as logs,
+        ):
+            result = update_data.extract_transform_load()
 
-    @mock.patch(
-        "construction_work.etl.update_data.get_iprox_items_data",
-        side_effect=Exception("API Error"),
-    )
-    @mock.patch(
-        "construction_work.etl.update_data.get_all_iprox_items",
-        side_effect=mock_get_all_iprox_items,
-    )
-    def test_extract_transform_load_api_error(
-        self, mock_get_all_items, mock_get_items_data
-    ):
-        iprox_url = "http://example.com/api"
-
-        with self.assertRaises(Exception) as context:
-            extract_transform_load(
-                iprox_url=iprox_url,
-                transform_func=mock_transform_func,
-                load_func=mock_load_func,
-            )
-
-        self.assertEqual(str(context.exception), "API Error")
+        extract.assert_called_once_with()
+        transform.assert_called_once_with(extracted)
+        load.assert_called_once_with(transformed)
+        self.assertEqual(result, ([101], [201, 202, 203, 204]))
+        self.assertTrue(
+            any("Loaded data into Construction-Work" in line for line in logs.output)
+        )
 
 
 class GarbageCollectorTestCase(TestCase):
@@ -87,6 +106,7 @@ class GarbageCollectorTestCase(TestCase):
         # Create some test projects and articles
         self.project1 = Project.objects.create(
             foreign_id=1,
+            drupal_id=101,
             title="Project 1",
             active=True,
             hidden=False,
@@ -94,6 +114,7 @@ class GarbageCollectorTestCase(TestCase):
         )
         self.project2 = Project.objects.create(
             foreign_id=2,
+            drupal_id=102,
             title="Project 2",
             active=True,
             hidden=False,
@@ -101,17 +122,22 @@ class GarbageCollectorTestCase(TestCase):
         )
         self.project_hidden = Project.objects.create(
             foreign_id=3,
+            drupal_id=103,
             title="Hidden Project",
             active=True,
             hidden=True,  # Should not be deactivated or deleted
             last_seen=timezone.now(),
         )
-        self.article1 = baker.make(Article, foreign_id=1, title="Article 1")
-        self.article2 = baker.make(Article, foreign_id=2, title="Article 2")
+        self.article1 = baker.make(
+            Article, foreign_id=1, drupal_id=201, title="Article 1"
+        )
+        self.article2 = baker.make(
+            Article, foreign_id=2, drupal_id=202, title="Article 2"
+        )
 
     def test_garbage_collector(self):
-        found_projects = [self.project1.foreign_id]  # Only project1 is found
-        found_articles = [1]  # Only article1 is found
+        found_projects = [self.project1.drupal_id]  # Only project1 is found
+        found_articles = [self.article1.drupal_id]  # Only article1 is found
 
         self.project2.last_seen = timezone.now() - timezone.timedelta(days=6)
         self.project2.active = False
@@ -120,7 +146,7 @@ class GarbageCollectorTestCase(TestCase):
         garbage_collector(found_projects, found_articles)
 
         self.project1.refresh_from_db()
-        self.project2_exists = Project.objects.filter(foreign_id=2).exists()
+        self.project2_exists = Project.objects.filter(drupal_id=102).exists()
         self.project_hidden.refresh_from_db()
         self.article1.refresh_from_db()
         self.article2.refresh_from_db()
@@ -132,7 +158,7 @@ class GarbageCollectorTestCase(TestCase):
         self.assertFalse(self.article2.active)  # Should be inactive
 
     def test_deactivate_unseen_projects(self):
-        found_projects = [self.project1.foreign_id]
+        found_projects = [self.project1.drupal_id]
         _deactivate_unseen_projects(found_projects)
 
         self.project1.refresh_from_db()
@@ -145,6 +171,20 @@ class GarbageCollectorTestCase(TestCase):
             self.project_hidden.active
         )  # Hidden projects should not be deactivated
 
+    def test_deactivate_legacy_project_without_drupal_id(self):
+        legacy_project = Project.objects.create(
+            foreign_id=4,
+            title="Legacy project",
+            active=True,
+            hidden=False,
+            last_seen=timezone.now(),
+        )
+
+        _deactivate_unseen_projects([self.project1.drupal_id])
+
+        legacy_project.refresh_from_db()
+        self.assertFalse(legacy_project.active)
+
     def test_cleanup_inactive_projects(self):
         self.project2.last_seen = timezone.now() - timezone.timedelta(days=6)
         self.project2.active = False
@@ -152,24 +192,32 @@ class GarbageCollectorTestCase(TestCase):
 
         _cleanup_inactive_projects()
 
-        project2_exists = Project.objects.filter(foreign_id=2).exists()
+        project2_exists = Project.objects.filter(drupal_id=102).exists()
         self.assertFalse(project2_exists)
-        project1_exists = Project.objects.filter(foreign_id=1).exists()
+        project1_exists = Project.objects.filter(drupal_id=101).exists()
         self.assertTrue(project1_exists)
 
     def test_deactivate_unseen_articles(self):
-        found_articles = [1]
+        found_articles = [self.article1.drupal_id]
         _deactivate_unseen_articles(found_articles)
         self.article2.refresh_from_db()
 
         # Check that article2 is deleted
-        article2_exists = Article.objects.filter(foreign_id=2).exists()
+        article2_exists = Article.objects.filter(drupal_id=202).exists()
         self.assertTrue(article2_exists)
         self.assertFalse(self.article2.active)
 
+    def test_deactivate_legacy_article_without_drupal_id(self):
+        legacy_article = baker.make(Article, foreign_id=3, drupal_id=None, active=True)
+
+        _deactivate_unseen_articles([self.article1.drupal_id])
+
+        legacy_article.refresh_from_db()
+        self.assertFalse(legacy_article.active)
+
     def test_garbage_collector_status_logging(self):
-        found_projects = [self.project1.foreign_id]
-        found_articles = [1]
+        found_projects = [self.project1.drupal_id]
+        found_articles = [self.article1.drupal_id]
 
         with self.assertLogs("construction_work.etl.update_data", level="INFO") as cm:
             garbage_collector(found_projects, found_articles)
@@ -180,7 +228,7 @@ class GarbageCollectorTestCase(TestCase):
         self.assertTrue(any("articles" in log for log in logs))
 
     def test_deactivate_unseen_projects_transaction(self):
-        found_projects = [self.project1.foreign_id]
+        found_projects = [self.project1.drupal_id]
 
         with mock.patch(
             "construction_work.etl.update_data.transaction.atomic"

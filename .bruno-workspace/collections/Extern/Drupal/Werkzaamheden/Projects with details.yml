@@ -1,15 +1,15 @@
 info:
-  name: Overzicht inclusief content
+  name: Projects with details
   type: graphql
-  seq: 4
+  seq: 6
 
 graphql:
   method: POST
   url: "{{DrupalBaseUrl}}"
   body:
     query: |
-      query MyQuery($paragraphId: Int!) {
-        view(paragraphId: $paragraphId, page: 1) {
+      query ProjectsWithDetails($paragraphId: Int!, $page: Int!) {
+        view(paragraphId: $paragraphId, page: $page) {
           name
           pagination {
             totalPages
@@ -30,10 +30,6 @@ graphql:
                     name
                     src
                   }
-                }
-                planCategory {
-                  id
-                  name
                 }
                 planStatus {
                   name
@@ -187,7 +183,8 @@ graphql:
       }
     variables: |-
       {
-        "paragraphId": 206731
+        "paragraphId": 102938, //acc: 206731, prd: 102938
+        "page": 1
       }
   auth: inherit
 
