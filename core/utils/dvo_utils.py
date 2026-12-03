@@ -1,4 +1,4 @@
-"""Client for executing GraphQL queries against DvO."""
+"""Shared utilities for DvO content and GraphQL queries."""
 
 import asyncio
 import logging
@@ -7,8 +7,10 @@ from collections.abc import Awaitable, Mapping, Sequence
 from datetime import datetime, timezone
 from email.utils import parsedate_to_datetime
 from typing import Any
+from urllib.parse import urljoin
 
 import aiohttp
+from bs4 import BeautifulSoup
 from django.conf import settings
 from tenacity import RetryCallState, retry, retry_if_exception, stop_after_attempt
 
@@ -19,6 +21,30 @@ MIN_RETRY_DELAY = 2.0
 MAX_RETRY_DELAY = 30.0
 RETRY_AFTER_JITTER = 1.0
 DEFAULT_MAX_CONCURRENT_REQUESTS = 2
+
+
+def construct_image_url(image_source: str) -> str:
+    return urljoin(settings.DVO_URL, image_source)
+
+
+def make_source_urls_absolute(body: str) -> str:
+    soup = BeautifulSoup(body, "html.parser")
+
+    for source in soup.select("source[srcset]"):
+        srcset = source.get("srcset")
+        if not isinstance(srcset, str):
+            continue
+
+        candidates = []
+        for candidate in srcset.split(","):
+            parts = candidate.split()
+            if parts:
+                parts[0] = construct_image_url(parts[0])
+                candidates.append(" ".join(parts))
+
+        source["srcset"] = ", ".join(candidates)
+
+    return str(soup)
 
 
 class DvOResponseError(Exception):

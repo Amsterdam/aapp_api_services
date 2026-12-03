@@ -1,10 +1,8 @@
 import html
 import logging
 import re
-from urllib.parse import urljoin
 
-from django.conf import settings
-
+from core.utils.dvo_utils import construct_image_url, make_source_urls_absolute
 from news.enums.news_article import NewsArticleSource
 
 logger = logging.getLogger(__name__)
@@ -139,7 +137,7 @@ def get_body_from_content(content: list[dict], foreign_id: int) -> str:
         body = re.sub(
             r"<drupal-media[^>]*>.*?</drupal-media>", "", body, flags=re.DOTALL
         )
-    return body
+    return make_source_urls_absolute(body)
 
 
 def get_liveblog_messages(blog_entries: list[dict]) -> list[dict]:
@@ -190,7 +188,3 @@ def decode_and_strip_outer_div(input_str: str | None) -> str:
     if match:
         return match.group(1)
     return decoded
-
-
-def construct_image_url(image_source: str) -> str:
-    return urljoin(settings.DVO_URL, image_source)

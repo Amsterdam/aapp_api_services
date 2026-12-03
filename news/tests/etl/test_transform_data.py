@@ -109,6 +109,40 @@ class TransformDataTest(TestCase):
             body,
         )
 
+    @override_settings(DVO_URL="https://dvo.example.test")
+    def test_get_body_from_content_makes_source_srcset_urls_absolute(self):
+        content = [
+            {
+                "rows": [
+                    {
+                        "content": [
+                            {
+                                "content": (
+                                    '<picture><source srcset="/sites/default/files/'
+                                    'small.jpg?itok=small 1x" media="all">'
+                                    '<source srcset="/sites/default/files/large.jpg'
+                                    '?itok=large 1x"></picture>'
+                                )
+                            }
+                        ]
+                    }
+                ]
+            }
+        ]
+
+        body = get_body_from_content(content, foreign_id=426)
+
+        self.assertIn(
+            'srcset="https://dvo.example.test/sites/default/files/small.jpg'
+            '?itok=small 1x"',
+            body,
+        )
+        self.assertIn(
+            'srcset="https://dvo.example.test/sites/default/files/large.jpg'
+            '?itok=large 1x"',
+            body,
+        )
+
     def test_get_liveblog_messages(self):
         blog_entries = BLOG_ARTICLE_368.get("blogEntries", [])
         liveblog_messages = get_liveblog_messages(blog_entries)
