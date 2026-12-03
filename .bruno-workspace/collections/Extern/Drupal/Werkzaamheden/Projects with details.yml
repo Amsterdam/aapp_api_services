@@ -1,5 +1,5 @@
 info:
-  name: Overzicht inclusief content
+  name: Projects with details
   type: graphql
   seq: 6
 
@@ -8,7 +8,7 @@ graphql:
   url: "{{DrupalBaseUrl}}"
   body:
     query: |
-      query ConstructionWorkProjectsWithDetails($paragraphId: Int!, $page: Int!) {
+      query ProjectsWithDetails($paragraphId: Int!, $page: Int!) {
         view(paragraphId: $paragraphId, page: $page) {
           name
           pagination {
@@ -30,10 +30,6 @@ graphql:
                     name
                     src
                   }
-                }
-                planCategory {
-                  id
-                  name
                 }
                 planStatus {
                   name
