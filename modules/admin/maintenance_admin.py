@@ -1,0 +1,57 @@
+from django.contrib import admin
+from django.db import models
+from django.utils import timezone
+
+from modules.admin.widgets import MinuteDateTimeWidget
+from modules.models import Maintenance
+from modules.services.notification import MaintenanceNotificationService
+
+
+class MaintenanceAdmin(admin.ModelAdmin):
+    formfield_overrides = {
+        models.DateTimeField: {"widget": MinuteDateTimeWidget},
+    }
+    list_display = [
+        "module",
+        "notification_center_at",
+        "module_notice_at",
+        "module_offline_at",
+    ]
+    fields = [
+        "module",
+        "notification_center_at",
+        "notification_message",
+        "module_notice_at",
+        "module_notice_text",
+        "module_offline_at",
+        "fallback_url",
+        "app_reason",
+        "button_label",
+    ]
+
+    def save_model(self, request, obj, form, change):
+        if change:
+            previous = Maintenance.objects.select_related("module").get(pk=obj.pk)
+            if previous.module_id != obj.module_id:
+                MaintenanceNotificationService(
+                    previous.module.slug
+                ).delete_maintenance_notification(previous)
+        super().save_model(request, obj, form, change)
+        service = MaintenanceNotificationService(obj.module.slug)
+        if obj.notification_center_at is None:
+            service.delete_maintenance_notification(obj)
+        elif obj.notification_center_at > timezone.now():
+            service.send(obj)
+
+    def delete_model(self, request, obj):
+        MaintenanceNotificationService(obj.module.slug).delete_maintenance_notification(
+            obj
+        )
+        super().delete_model(request, obj)
+
+    def delete_queryset(self, request, queryset):
+        for obj in queryset.select_related("module"):
+            MaintenanceNotificationService(
+                obj.module.slug
+            ).delete_maintenance_notification(obj)
+        super().delete_queryset(request, queryset)
