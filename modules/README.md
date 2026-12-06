@@ -4,7 +4,7 @@ Voorbeelden van calls naar het oude Swiftype-zoekendpoint. Vastgelegd vóór de
 IProx-naar-Drupal-migratie van 7 december 2026, als referentie voor het migratie-hoofdstuk van het
 afstudeertraject.
 
-## Wat ligt hier?
+## Bestanden
 
 | Bestand | Inhoud |
 |---------|--------|
