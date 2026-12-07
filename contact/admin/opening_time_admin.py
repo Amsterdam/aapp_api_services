@@ -19,7 +19,18 @@ class OpeningHourExceptionsAdmin(admin.ModelAdmin):
         class Meta:
             model = OpeningHoursException
             fields = "__all__"
-            widgets = OPENING_TIME_WIDGET
+            widgets = {
+                **OPENING_TIME_WIDGET,
+                "description": forms.Textarea(attrs={"rows": 4}),
+            }
+            help_texts = {
+                "description": (
+                    "Vermeld in de reden altijd de datum en tijd, omdat gebruikers "
+                    "vooraf alleen de reden van de uitzondering te zien krijgen. "
+                    "Bijvoorbeeld: 'Vanwege Sinterklaas sluiten alle stadsloketten "
+                    "op 5 december al om 14.00 uur.'"
+                ),
+            }
 
     form = OpeningHourExceptionsAdminForm
     list_display = [
