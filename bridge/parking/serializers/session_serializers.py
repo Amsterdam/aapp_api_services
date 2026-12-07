@@ -274,7 +274,7 @@ class ParkingSessionReceiptResponseSerializer(serializers.Serializer):
     regime_time = ReceiptRegimeTimeSerializer(
         many=True, required=False, help_text="DEPRECATED"
     )
-    remaining_time = serializers.IntegerField()
+    calculated_time = serializers.IntegerField()
     report_code = serializers.CharField(required=False, help_text="DEPRECATED")
     payment_zone_id = serializers.CharField(required=False, help_text="DEPRECATED")
     payment_required = serializers.BooleanField(required=False, help_text="DEPRECATED")
