@@ -121,7 +121,7 @@ class Maintenance(models.Model):
         previous = (
             type(self)
             .objects.filter(pk=self.pk)
-            .values("notification_center_at", "notification_message")
+            .values("module_id", "notification_center_at", "notification_message")
             .first()
             if self.pk
             else None
@@ -131,9 +131,14 @@ class Maintenance(models.Model):
             and previous["notification_center_at"]
             and previous["notification_center_at"] <= now
         ):
+            # Prevent changes if the notification date has passed
+            if self.module_id != previous["module_id"]:
+                errors["module"] = (
+                    "De module kan niet meer worden gewijzigd zodra de datum voor de notificatie is geweest."
+                )
             if self.notification_center_at != previous["notification_center_at"]:
                 errors["notification_center_at"] = (
-                    "De aankondigingsdatum kan niet meer worden gewijzigd na verzending."
+                    "De datum voor de notificatie kan niet meer worden gewijzigd na verzending."
                 )
             if self.notification_message != previous["notification_message"]:
                 errors["notification_message"] = (
@@ -141,7 +146,7 @@ class Maintenance(models.Model):
                 )
         elif self.notification_center_at and self.notification_center_at <= now:
             errors["notification_center_at"] = (
-                "De aankondigingsdatum mag niet in het verleden liggen."
+                "De datum voor de notificatie mag niet in het verleden liggen."
             )
         if (
             self.notification_center_at
