@@ -14,7 +14,7 @@ The modules service provides the Amsterdam App with its module catalogue, releas
 - Module versions use a three-part numeric version (for example, `1.2.3`), and a release cannot include multiple versions of the same module.
 - A release can be retrieved by its version or as the latest release, which is selected by version number. Published releases determine the latest version eligible for update notifications.
 - The published date marks when a release stops being a pre-release; the deprecated date signals that users should update; and the unpublished date marks when users must update before continuing to use the app.
-- Mijn Amsterdam themes are provided for a selected release separately from the general module list. Only themes with relevant content are included. Note: these themes are not used yet in de frontend.
+- Mijn Amsterdam themes are provided for a selected release separately from the general module list. Only themes with relevant content are included. Note: these themes are not yet used in the frontend.
 
 ## General Notifications
 
