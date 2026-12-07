@@ -127,6 +127,30 @@ class Maintenance(models.Model):
             errors["module_notice_text"] = (
                 "Vul een modulemelding in als een datum voor de modulemelding is ingesteld."
             )
+        if (
+            self.module_id
+            and not self.deleted
+            and any(
+                getattr(self, field)
+                for field in (
+                    "notification_center_at",
+                    "module_notice_at",
+                    "module_offline_at",
+                )
+            )
+            and type(self)
+            .objects.filter(module_id=self.module_id, deleted=False)
+            .exclude(pk=self.pk)
+            .filter(
+                models.Q(notification_center_at__isnull=False)
+                | models.Q(module_notice_at__isnull=False)
+                | models.Q(module_offline_at__isnull=False)
+            )
+            .exists()
+        ):
+            errors["module"] = (
+                "Er kan maar één actief onderhoudsrecord per module bestaan."
+            )
         if errors:
             raise ValidationError(errors)
 

@@ -1,6 +1,7 @@
 import logging
 
-from django.db.models import Prefetch
+from django.db.models import Prefetch, Q
+from django.utils import timezone
 from django.utils.decorators import method_decorator
 from django.views.decorators.cache import cache_page
 from rest_framework import generics, status
@@ -10,7 +11,7 @@ from rest_framework.response import Response
 from core.authentication import InternalAPIKeyAuthentication
 from core.utils.openapi_utils import custom_extend_schema, extend_schema_for_api_key
 from modules.exceptions import ReleaseNotFoundException
-from modules.models import AppRelease, ReleaseModuleStatus
+from modules.models import AppRelease, Maintenance, ReleaseModuleStatus
 from modules.serializers.release_serializers import (
     AppReleaseSerializer,
     AppReleaseUpdateRequestSerializer,
@@ -86,7 +87,31 @@ class ReleaseDetailView(generics.RetrieveUpdateAPIView):
     @method_decorator(cache_page(60))
     def get(self, request, *args, **kwargs):
         release = self.get_object()
-        serializer = self.get_serializer(release)
+        now = timezone.now()
+        module_ids = [
+            item.module_version.module_id
+            for item in release.releasemodulestatus_set.all()
+        ]
+        maintenance_by_module = {
+            maintenance.module_id: maintenance
+            for maintenance in Maintenance.objects.filter(
+                module_id__in=module_ids, deleted=False
+            )
+            .filter(
+                Q(notification_center_at__lte=now)
+                | Q(module_notice_at__lte=now)
+                | Q(module_offline_at__lte=now)
+            )
+            .order_by("module_id", "pk")
+        }
+        serializer = self.get_serializer(
+            release,
+            context={
+                **self.get_serializer_context(),
+                "maintenance_by_module": maintenance_by_module,
+                "maintenance_now": now,
+            },
+        )
         return Response(serializer.data, status=status.HTTP_200_OK)
 
     @extend_schema_for_api_key(

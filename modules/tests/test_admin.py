@@ -77,6 +77,28 @@ class TestMaintenanceAdmin(TestCase):
         self.assertEqual(maintenance.module_notice_text, "Updated notice")
         self.assertEqual(Module.objects.values().get(pk=module.pk), original)
 
+    def test_admin_form_rejects_overlapping_maintenance_for_module(self):
+        module = baker.make(Module)
+        baker.make(
+            Maintenance,
+            module=module,
+            notification_center_at=timezone.now() + timedelta(days=1),
+            notification_message="Existing announcement",
+        )
+        tomorrow = timezone.localtime() + timedelta(days=2)
+        form = admin.site.get_model_admin(Maintenance).get_form(self.request)(
+            data={
+                "module": module.pk,
+                "button_label": "Bekijk op Amsterdam.nl",
+                "module_notice_text": "Another notice",
+                "module_notice_at_0": tomorrow.strftime("%Y-%m-%d"),
+                "module_notice_at_1": tomorrow.strftime("%H:%M"),
+            }
+        )
+
+        self.assertFalse(form.is_valid())
+        self.assertIn("module", form.errors)
+
 
 class TestNotificationAdmin(TestCase):
     databases = {"default", "notification"}

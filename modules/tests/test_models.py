@@ -85,6 +85,64 @@ class TestMaintenanceModel(TestCase):
 
         self.assertEqual(Maintenance.objects.filter(module=self.module).count(), 2)
 
+    def test_scheduled_maintenance_cannot_overlap_for_a_module(self):
+        first = baker.make(
+            Maintenance,
+            module=self.module,
+            notification_center_at=timezone.now() + timedelta(days=1),
+            notification_message="First announcement",
+        )
+        overlapping = baker.prepare(
+            Maintenance,
+            module=self.module,
+            module_notice_at=timezone.now() + timedelta(days=2),
+            module_notice_text="Second notice",
+        )
+
+        with self.assertRaises(ValidationError) as error:
+            overlapping.full_clean()
+
+        self.assertIn("module", error.exception.message_dict)
+        first.full_clean()
+
+    def test_deleted_maintenance_does_not_conflict_and_updates_exclude_self(self):
+        existing = baker.make(
+            Maintenance,
+            module=self.module,
+            notification_center_at=timezone.now() + timedelta(days=1),
+            notification_message="Announcement",
+            deleted=True,
+        )
+        replacement = baker.prepare(
+            Maintenance,
+            module=self.module,
+            notification_center_at=timezone.now() + timedelta(days=2),
+            notification_message="Replacement announcement",
+        )
+
+        replacement.full_clean()
+        existing.deleted = False
+        existing.save()
+
+        existing.notification_message = "Updated message"
+        existing.full_clean()
+
+    def test_maintenance_for_another_module_does_not_conflict(self):
+        baker.make(
+            Maintenance,
+            module=self.module,
+            notification_center_at=timezone.now() + timedelta(days=1),
+            notification_message="Announcement",
+        )
+        other_module_maintenance = baker.prepare(
+            Maintenance,
+            module=baker.make(Module),
+            notification_center_at=timezone.now() + timedelta(days=1),
+            notification_message="Other announcement",
+        )
+
+        other_module_maintenance.full_clean()
+
 
 class TestModuleModel(TestCase):
     def test_slug_must_be_unqiue(self):

@@ -62,6 +62,29 @@ class ReleaseModuleSerializer(serializers.ModelSerializer):
             "sortOrder",
         ]
 
+    def to_representation(self, obj: ReleaseModuleStatus) -> dict:
+        representation = super().to_representation(obj)
+        maintenance = self.context.get("maintenance_by_module", {}).get(
+            obj.module_version.module_id
+        )
+        if maintenance is None or representation["status"] == 0:
+            return representation
+
+        now = self.context["maintenance_now"]
+        if maintenance.module_offline_at and maintenance.module_offline_at <= now:
+            representation["status"] = 0
+            representation["moduleStatus"] = 0
+
+        for response_field, maintenance_field in (
+            ("moduleAppReason", "app_reason"),
+            ("moduleFallbackUrl", "fallback_url"),
+            ("moduleButtonLabel", "button_label"),
+        ):
+            value = getattr(maintenance, maintenance_field)
+            if value:
+                representation[response_field] = value
+        return representation
+
     def get_status(self, obj: ReleaseModuleStatus) -> int:
         """
         Returns the status of the module version in the context of the release.

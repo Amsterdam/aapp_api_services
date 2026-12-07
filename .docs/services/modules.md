@@ -30,8 +30,10 @@ Maintenance information can describe three planned stages:
 - A notice within the module, typically about two days before maintenance.
 - The module being offline during maintenance.
 
-These are planning stages, not automatic transitions: saving maintenance information does not send an announcement or change the module's availability.
+The stage dates determine when maintenance is reflected by the public release GET (`/release/<version>` and `/release/latest`). Starting at the earliest configured stage date, populated maintenance reason, fallback URL, and button label values override their corresponding module fields in that response. At the offline date, the module's response status becomes inactive. The preannouncement is therefore visible from its scheduled notification-center date.
 
 - Each stage date is optional. An announcement date requires announcement text, and a module-notice date requires notice text.
 - An offline date does not require a reason or fallback link.
-- Maintenance information is kept separately from the module's availability settings; saving it does not change those settings.
+- Empty maintenance values leave the existing response fields unchanged. Genuinely inactive modules and release entries are not overridden, and release-specific fields are unchanged.
+- These are response-only overrides: they do not change the stored module or release availability settings. Setting `deleted` ends/deactivates the maintenance announcement and restores the normal release response.
+- Only one non-deleted maintenance record with a configured stage date may exist per module. Mark the previous record deleted before scheduling another maintenance for that module.
