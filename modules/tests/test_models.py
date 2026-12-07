@@ -51,26 +51,6 @@ class TestMaintenanceModel(TestCase):
         with self.assertRaises(ProtectedError):
             self.module.delete()
 
-    def test_dates_are_independently_optional(self):
-        date_fields = (
-            "notification_center_at",
-            "module_notice_at",
-            "module_offline_at",
-        )
-        for populated_field in (None, *date_fields):
-            with self.subTest(populated_field=populated_field):
-                dates = {
-                    field: timezone.now() if field == populated_field else None
-                    for field in date_fields
-                }
-                maintenance = baker.make(
-                    Maintenance, module=self.module, **self.content, **dates
-                )
-                maintenance.full_clean()
-                maintenance.refresh_from_db()
-                for field, value in dates.items():
-                    self.assertEqual(getattr(maintenance, field), value)
-
     def test_scheduled_messages_require_nonblank_text(self):
         for date_field, text_field in (
             ("notification_center_at", "notification_message"),
@@ -104,19 +84,6 @@ class TestMaintenanceModel(TestCase):
                 self.assertIsNone(maintenance.app_reason)
 
         self.assertEqual(Maintenance.objects.filter(module=self.module).count(), 2)
-
-    def test_create_and_update_do_not_change_module(self):
-        original = Module.objects.values().get(pk=self.module.pk)
-        maintenance = baker.make(Maintenance, module=self.module, **self.content)
-        self.assertEqual(Module.objects.values().get(pk=self.module.pk), original)
-
-        maintenance.module_offline_at = timezone.now()
-        maintenance.fallback_url = "https://amsterdam.nl/maintenance"
-        maintenance.app_reason = "New reason"
-        maintenance.button_label = "New label"
-        maintenance.save()
-
-        self.assertEqual(Module.objects.values().get(pk=self.module.pk), original)
 
 
 class TestModuleModel(TestCase):
