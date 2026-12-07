@@ -6,7 +6,7 @@ from django.core.management.base import BaseCommand
 from django.utils import timezone
 from django.utils.dateparse import parse_datetime
 
-from core.utils.dvo_utils import DvOClient, DvOResponseError
+from core.utils.dvo_utils import DvOClient, DvORequestError, DvOResponseError
 from news.etl.load_data import NewsArticleLoader
 from news.etl.queries import blog_base_info, blog_full_content
 from news.etl.transform_data import transform
@@ -61,6 +61,7 @@ class Command(BaseCommand):
                 aiohttp.ClientError,
                 asyncio.TimeoutError,
                 DvOResponseError,
+                DvORequestError,
             ):
                 logger.exception(
                     "Failed to check for liveblog updates.",
@@ -87,6 +88,7 @@ class Command(BaseCommand):
                 aiohttp.ClientError,
                 asyncio.TimeoutError,
                 DvOResponseError,
+                DvORequestError,
             ):
                 logger.exception(
                     "Failed to fetch liveblog updates.",
