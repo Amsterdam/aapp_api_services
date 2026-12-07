@@ -55,7 +55,7 @@ class NewsArticleSource(ChoicesEnum):
         district="zuidoost",
     )
     DISTRICT_WEESP = NewsArticleExtract(
-        tag_id=814,
+        tag_id=1668,
         boolean_column="is_district",
         district="weesp",
     )
