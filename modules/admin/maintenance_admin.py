@@ -30,6 +30,7 @@ class MaintenanceAdmin(admin.ModelAdmin):
     ]
 
     def save_model(self, request, obj, form, change):
+        previous = None
         if change:
             previous = Maintenance.objects.select_related("module").get(pk=obj.pk)
             if previous.module_id != obj.module_id:
@@ -41,7 +42,18 @@ class MaintenanceAdmin(admin.ModelAdmin):
         if obj.notification_center_at is None:
             service.delete_maintenance_notification(obj)
         elif obj.notification_center_at > timezone.now():
-            service.send(obj)
+            notification_changed = (
+                previous is None
+                or previous.module_id != obj.module_id
+                or previous.notification_center_at != obj.notification_center_at
+                or previous.notification_message != obj.notification_message
+            )
+            not_scheduled = (
+                service.get_scheduled_notification(service._create_identifier(obj.pk))
+                is None
+            )
+            if notification_changed or not_scheduled:
+                service.send(obj)
 
     def delete_model(self, request, obj):
         MaintenanceNotificationService(obj.module.slug).delete_maintenance_notification(

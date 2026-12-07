@@ -31,6 +31,7 @@ Maintenance information can describe three planned stages:
 
 - Setting a notification-center date schedules an announcement for all registered devices. Its title is "Onderhoud", its content is the entered message, its module is the maintenance module, and its notification type is `<module>:maintenance`. No push notification is sent.
 - Changing a future announcement's date or message updates the scheduled notification. Clearing a future date or deleting the maintenance announcement cancels the scheduled notification, including when announcements are deleted in bulk.
+- Editing unrelated maintenance details leaves an existing notification and its recipients unchanged. If its schedule is missing, saving the maintenance creates it.
 - New or changed announcement dates must be in the future. Once a notification has been sent, the module, that date, and the notification message can no longer be changed or cleared. Other maintenance details can still be edited without sending the notification again.
 - All maintenance dates are optional. A notification-center announcement date requires its message, and a module notice date requires its notice text.
 - An offline date does not require an app reason or fallback URL.
