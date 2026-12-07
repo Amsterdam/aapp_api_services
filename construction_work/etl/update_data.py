@@ -71,7 +71,6 @@ def garbage_collector(found_projects, found_articles):
     initial_projects_count = Project.objects.all().count()
 
     _deactivate_unseen_projects(found_projects)
-    _cleanup_inactive_projects()
     _deactivate_unseen_articles(found_articles)
 
     garbage_collector_status = {
@@ -91,19 +90,14 @@ def garbage_collector(found_projects, found_articles):
 
 
 def _deactivate_unseen_projects(found_projects):
+    """Deactivate projects that havent been seen for 5 days"""
     unseen_projects = Project.objects.exclude(drupal_id__in=found_projects).filter(
         hidden=False
     )
     with transaction.atomic():
         for project in unseen_projects:
-            project.deactivate()
-
-
-def _cleanup_inactive_projects():
-    five_days_ago = timezone.now() - timezone.timedelta(days=5)
-    Project.objects.filter(
-        last_seen__lt=five_days_ago, active=False, hidden=False
-    ).delete()
+            if project.last_seen < timezone.now() - timezone.timedelta(days=5):
+                project.deactivate()
 
 
 def _deactivate_unseen_articles(found_articles):

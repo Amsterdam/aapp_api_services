@@ -478,12 +478,12 @@ class DvOClientTestCase(unittest.IsolatedAsyncioTestCase):
                 "query { view { nodes { id } } }"
             )
 
-    async def test_execute_paginated_view_queries_propagates_request_errors(self):
+    async def test_execute_paginated_view_queries_logs_errors(self):
         self.client.execute_query = AsyncMock(
             side_effect=RuntimeError("DvO is unavailable")
         )
 
-        with self.assertRaisesRegex(RuntimeError, "DvO is unavailable"):
+        with self.assertLogs("core.utils.dvo_utils", level="ERROR"):
             await self.client.execute_paginated_view_queries(
                 "query($paragraphId: Int!, $page: Int!) { view { nodes { id } } }",
                 [{"paragraphId": 123}, {"paragraphId": 456}],

@@ -6,7 +6,6 @@ from model_bakery import baker
 
 from construction_work.etl import update_data
 from construction_work.etl.update_data import (
-    _cleanup_inactive_projects,
     _deactivate_unseen_articles,
     _deactivate_unseen_projects,
     garbage_collector,
@@ -152,12 +151,28 @@ class GarbageCollectorTestCase(TestCase):
         self.article2.refresh_from_db()
 
         self.assertTrue(self.project1.active)
-        self.assertFalse(self.project2_exists)  # Should be deleted
+        self.assertTrue(self.project2_exists)  # Should be kept
         self.assertTrue(self.project_hidden.active)  # Should remain active
         self.assertTrue(self.article1 in Article.objects.all())
         self.assertFalse(self.article2.active)  # Should be inactive
 
+    def test_do_not_instantly_deactivate_unseen_projects(self):
+        found_projects = [self.project1.drupal_id]
+        _deactivate_unseen_projects(found_projects)
+
+        self.project1.refresh_from_db()
+        self.project2.refresh_from_db()
+        self.project_hidden.refresh_from_db()
+
+        self.assertTrue(self.project1.active)
+        self.assertTrue(self.project2.active)
+        self.assertTrue(
+            self.project_hidden.active
+        )  # Hidden projects should not be deactivated
+
     def test_deactivate_unseen_projects(self):
+        self.project2.last_seen = timezone.now() - timezone.timedelta(days=6)
+        self.project2.save(update_active=False)
         found_projects = [self.project1.drupal_id]
         _deactivate_unseen_projects(found_projects)
 
@@ -171,7 +186,7 @@ class GarbageCollectorTestCase(TestCase):
             self.project_hidden.active
         )  # Hidden projects should not be deactivated
 
-    def test_deactivate_legacy_project_without_drupal_id(self):
+    def test_dont_deactivate_legacy_project_without_drupal_id(self):
         legacy_project = Project.objects.create(
             foreign_id=4,
             title="Legacy project",
@@ -183,19 +198,7 @@ class GarbageCollectorTestCase(TestCase):
         _deactivate_unseen_projects([self.project1.drupal_id])
 
         legacy_project.refresh_from_db()
-        self.assertFalse(legacy_project.active)
-
-    def test_cleanup_inactive_projects(self):
-        self.project2.last_seen = timezone.now() - timezone.timedelta(days=6)
-        self.project2.active = False
-        self.project2.save(update_active=False)
-
-        _cleanup_inactive_projects()
-
-        project2_exists = Project.objects.filter(drupal_id=102).exists()
-        self.assertFalse(project2_exists)
-        project1_exists = Project.objects.filter(drupal_id=101).exists()
-        self.assertTrue(project1_exists)
+        self.assertTrue(legacy_project.active)
 
     def test_deactivate_unseen_articles(self):
         found_articles = [self.article1.drupal_id]
