@@ -107,6 +107,11 @@ class Maintenance(models.Model):
         default="Bekijk op Amsterdam.nl",
         help_text="Label voor de knop die naar de fallback URL verwijst.",
     )
+    deleted = models.BooleanField(
+        "Verwijderd",
+        default=False,
+        help_text="Geeft aan of dit onderhoudsrecord is verwijderd en/of onderhoud niet meer actief is.",
+    )
 
     def clean(self):
         super().clean()
