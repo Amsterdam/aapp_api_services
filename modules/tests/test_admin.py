@@ -101,10 +101,10 @@ class TestMaintenanceAdmin(TestCase):
         self.assertEqual(scheduled.title, "Onderhoud")
         self.assertEqual(scheduled.body, maintenance.notification_message)
         self.assertEqual(scheduled.module_slug, "city-pass")
-        self.assertEqual(scheduled.notification_type, "maintenance")
+        self.assertEqual(scheduled.notification_type, "city-pass:maintenance")
         self.assertEqual(
             scheduled.context,
-            {"type": "maintenance", "module_slug": "city-pass"},
+            {"type": "city-pass:maintenance", "module_slug": "city-pass"},
         )
         self.assertFalse(scheduled.make_push)
         self.assertTrue(scheduled.is_ready)

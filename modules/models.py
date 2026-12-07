@@ -82,7 +82,9 @@ class Maintenance(models.Model):
     notification_center_at = models.DateTimeField(
         "Aankondiging in berichtencentrum op", blank=True, null=True
     )
-    notification_message = models.TextField("Bericht in berichtencentrum", blank=True)
+    notification_message = models.TextField(
+        "Bericht in berichtencentrum", max_length=1000, blank=True
+    )
     module_notice_at = models.DateTimeField("Modulemelding op", blank=True, null=True)
     module_notice_text = models.TextField("Tekst modulemelding", blank=True)
     module_offline_at = models.DateTimeField("Module offline op", blank=True, null=True)
