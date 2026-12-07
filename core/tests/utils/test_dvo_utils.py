@@ -14,12 +14,61 @@ from core.utils.dvo_utils import (
     DvOClient,
     DvORequestError,
     DvOResponseError,
+    _gather_all,
     _get_rate_limit_retry_delay,
 )
 
 patch_client_response_init()
 
 API_URL = "https://dvo.example/graphql"
+
+
+class GatherAllTestCase(unittest.IsolatedAsyncioTestCase):
+    async def test_failure_cancels_nested_requests_before_propagating(self):
+        started = asyncio.Event()
+        cancelled = asyncio.Event()
+        failure = DvORequestError("request timed out")
+
+        async def pending_request():
+            started.set()
+            try:
+                await asyncio.Event().wait()
+            finally:
+                cancelled.set()
+
+        async def failing_request():
+            await started.wait()
+            raise failure
+
+        with self.assertRaises(DvORequestError) as error:
+            await asyncio.wait_for(
+                _gather_all(_gather_all(pending_request()), failing_request()),
+                timeout=1,
+            )
+
+        self.assertIs(error.exception, failure)
+        self.assertTrue(cancelled.is_set())
+
+    async def test_cancelling_batch_cleans_up_pending_requests(self):
+        started = asyncio.Event()
+        cancelled = asyncio.Event()
+
+        async def pending_request():
+            started.set()
+            try:
+                await asyncio.Event().wait()
+            finally:
+                cancelled.set()
+
+        batch = asyncio.create_task(_gather_all(pending_request()))
+        try:
+            await asyncio.wait_for(started.wait(), timeout=1)
+        finally:
+            batch.cancel()
+            with self.assertRaises(asyncio.CancelledError):
+                await asyncio.wait_for(batch, timeout=1)
+
+        self.assertTrue(cancelled.is_set())
 
 
 class DvOClientTestCase(unittest.IsolatedAsyncioTestCase):

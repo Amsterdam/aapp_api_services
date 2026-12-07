@@ -17,6 +17,7 @@ The Construction Work service helps Amsterdam residents find information about c
 ## Non-standard architectural decisions
 
 - Construction Work combines two content paths: project and article details are synchronized from DvO, while warnings are created by authorized staff and publishers within the service.
-- The ETL does not fail for a single failing project/article. An error will be logged, but the pipeline continues with projects that can be loaded.
+- Individual project/article processing errors are logged, and the pipeline continues with records that can be loaded.
+- If a DvO request fails after any applicable retries, the import aborts immediately and cancels remaining requests. Existing data is left unchanged, and missing-content cleanup is skipped.
 - Imported articles without an ID are skipped. A warning includes their title and path when available.
 

@@ -30,13 +30,15 @@ class DvORequestError(Exception):
 
 
 async def _gather_all(*awaitables: Awaitable[Any]) -> list[Any]:
-    results = await asyncio.gather(*awaitables, return_exceptions=True)
-    values = []
-    for result in results:
-        if isinstance(result, BaseException):
-            raise result
-        values.append(result)
-    return values
+    """Fail fast and clean up remaining requests before the session closes."""
+    tasks = [asyncio.ensure_future(awaitable) for awaitable in awaitables]
+    try:
+        return await asyncio.gather(*tasks)
+    finally:
+        for task in tasks:
+            if not task.done():
+                task.cancel()
+        await asyncio.gather(*tasks, return_exceptions=True)
 
 
 def _ensure_min_retry_delay(delay: float) -> float:
