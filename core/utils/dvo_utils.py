@@ -65,7 +65,8 @@ async def _gather_all(*awaitables: Awaitable[Any]) -> list[Any]:
     values = []
     for result in results:
         if isinstance(result, BaseException):
-            raise result
+            logger.error(f"Error occurred during gather: {result}", exc_info=True)
+            continue
         values.append(result)
     return values
 
