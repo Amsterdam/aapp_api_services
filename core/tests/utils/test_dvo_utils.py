@@ -131,13 +131,57 @@ class DvOClientTestCase(unittest.IsolatedAsyncioTestCase):
 
     async def test_execute_query_raises_for_http_errors(self):
         with aioresponses() as mocked:
-            mocked.post(API_URL, status=503)
+            mocked.post(API_URL, status=400)
 
             async with self.client:
                 with self.assertRaises(DvORequestError) as error:
                     await self.client.execute_query("query { view { nodes { id } } }")
 
         self.assertIsInstance(error.exception.__cause__, aiohttp.ClientResponseError)
+        self.assertEqual(sum(len(calls) for calls in mocked.requests.values()), 1)
+
+    @override_settings(ENVIRONMENT="otap")
+    async def test_execute_query_retries_server_errors(self):
+        response_data = {"view": {"nodes": [{"id": 1}]}}
+        for status in (500, 503, 599):
+            with self.subTest(status=status), aioresponses() as mocked:
+                mocked.post(API_URL, status=status)
+                mocked.post(API_URL, payload={"data": response_data})
+
+                with patch(
+                    "core.utils.dvo_utils.asyncio.sleep",
+                    new_callable=AsyncMock,
+                ) as sleep:
+                    async with self.client:
+                        result = await self.client.execute_query(
+                            "query { view { nodes { id } } }"
+                        )
+
+                self.assertEqual(result, response_data)
+                self.assertEqual(
+                    sum(len(calls) for calls in mocked.requests.values()), 2
+                )
+                self.assertEqual(sleep.await_count, 1)
+
+    @override_settings(ENVIRONMENT="otap")
+    async def test_execute_query_stops_after_server_error_attempts_are_exhausted(self):
+        with aioresponses() as mocked:
+            mocked.post(API_URL, status=503, repeat=True)
+
+            with patch(
+                "core.utils.dvo_utils.asyncio.sleep",
+                new_callable=AsyncMock,
+            ) as sleep:
+                async with self.client:
+                    with self.assertRaises(DvORequestError) as error:
+                        await self.client.execute_query(
+                            "query { view { nodes { id } } }"
+                        )
+
+        self.assertIsInstance(error.exception.__cause__, aiohttp.ClientResponseError)
+        self.assertEqual(error.exception.__cause__.status, 503)
+        self.assertEqual(sum(len(calls) for calls in mocked.requests.values()), 3)
+        self.assertEqual(sleep.await_count, 2)
 
     @override_settings(ENVIRONMENT="otap")
     async def test_execute_query_retries_rate_limit_using_retry_after_header(self):

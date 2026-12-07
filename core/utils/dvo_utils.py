@@ -113,15 +113,15 @@ def _get_rate_limit_retry_delay(
 
 
 def _is_retryable_error(error: BaseException) -> bool:
-    """Return whether an HTTP 429 or transient connection error can be retried."""
-    is_rate_limited = (
-        isinstance(error, aiohttp.ClientResponseError) and error.status == 429
+    """Return whether an HTTP 429, 5xx, or connection error can be retried."""
+    is_retryable_response = isinstance(error, aiohttp.ClientResponseError) and (
+        error.status == 429 or 500 <= error.status < 600
     )
     is_connection_error = isinstance(
         error,
         (aiohttp.ClientConnectionError, asyncio.TimeoutError),
     )
-    return is_rate_limited or is_connection_error
+    return is_retryable_response or is_connection_error
 
 
 def _wait_for_retry(retry_state: RetryCallState) -> float:
