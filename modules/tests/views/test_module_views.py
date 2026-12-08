@@ -111,8 +111,10 @@ class TestReleaseDetailView(BasicAPITestCase):
         maintenance = baker.make(
             Maintenance,
             module=self.module_1,
-            notification_center_at=now + timedelta(days=1),
-            notification_message="Maintenance announced",
+            module_alert_at=now + timedelta(days=1),
+            module_alert_type="warning",
+            module_alert_title="Planned maintenance",
+            module_alert_body="Maintenance announced",
             module_offline_at=now + timedelta(days=2),
             app_reason="Planned maintenance",
             fallback_url="https://amsterdam.nl/maintenance",
@@ -120,15 +122,16 @@ class TestReleaseDetailView(BasicAPITestCase):
         )
         for version in ("2.10.0", "latest"):
             url = reverse("modules-release-detail", kwargs={"version": version})
-            maintenance.deleted = False
+            maintenance.is_deleted = False
             maintenance.save()
             cache.clear()
             baseline = self.client.get(url).data["modules"][0]
             self.assertEqual(baseline["status"], original_module["status"])
             self.assertEqual(baseline["moduleAppReason"], original_module["app_reason"])
+            self.assertEqual(baseline["alerts"], [])
             for days, deleted in ((1, False), (2, False), (2, True)):
                 with self.subTest(version=version, days=days, deleted=deleted):
-                    maintenance.deleted = deleted
+                    maintenance.is_deleted = deleted
                     maintenance.save()
                     cache.clear()
                     with freeze_time(now + timedelta(days=days)):
@@ -139,6 +142,15 @@ class TestReleaseDetailView(BasicAPITestCase):
                             moduleAppReason=maintenance.app_reason,
                             moduleFallbackUrl=maintenance.fallback_url,
                             moduleButtonLabel=maintenance.button_label,
+                            alerts=[
+                                {
+                                    "type": "warning",
+                                    "title": "Planned maintenance",
+                                    "body": "Maintenance announced",
+                                    "url": "",
+                                    "urlLabel": "",
+                                }
+                            ],
                         )
                         if days == 2:
                             expected.update(status=0, moduleStatus=0)
@@ -158,7 +170,7 @@ class TestReleaseDetailView(BasicAPITestCase):
             Maintenance,
             module=self.module_1,
             notification_center_at=timezone.now() - timedelta(minutes=1),
-            notification_message="Maintenance announced",
+            notification_body="Maintenance announced",
             app_reason="",
             fallback_url=None,
             button_label="",

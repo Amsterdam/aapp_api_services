@@ -88,7 +88,7 @@ class ReleaseDetailView(generics.RetrieveUpdateAPIView):
             for maintenance in Maintenance.objects.filter(
                 module_id__in=module_ids, is_deleted=False
             )
-            .filter(Q(module_notice_at__lte=now) | Q(module_offline_at__lte=now))
+            .filter(Q(module_alert_at__lte=now) | Q(module_offline_at__lte=now))
             .order_by("module_id", "pk")
         }
         return maintenance_by_module

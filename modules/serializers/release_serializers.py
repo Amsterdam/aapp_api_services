@@ -40,6 +40,7 @@ class ReleaseModuleSerializer(serializers.ModelSerializer):
     releaseButtonLabel = serializers.CharField(source="button_label", read_only=True)
     status = serializers.SerializerMethodField()
     sortOrder = serializers.IntegerField(source="sort_order", read_only=True)
+    alerts = serializers.ListField(child=serializers.DictField(), read_only=True)
 
     class Meta:
         model = ReleaseModuleStatus
@@ -59,18 +60,34 @@ class ReleaseModuleSerializer(serializers.ModelSerializer):
             "releaseAppReason",
             "releaseFallbackUrl",
             "releaseButtonLabel",
+            "alerts",
             "sortOrder",
         ]
 
     def to_representation(self, obj: ReleaseModuleStatus) -> dict:
         representation = super().to_representation(obj)
+        representation["alerts"] = []
+
         maintenance = self.context.get("maintenance_by_module", {}).get(
             obj.module_version.module_id
         )
+        # only modify representation if maintenance exists and status is not inactive
         if maintenance is None or representation["status"] == 0:
             return representation
 
         now = self.context["maintenance_now"]
+
+        if maintenance.module_alert_at and maintenance.module_alert_at <= now:
+            representation["alerts"].append(
+                {
+                    "type": maintenance.module_alert_type,
+                    "title": maintenance.module_alert_title,
+                    "body": maintenance.module_alert_body,
+                    "url": maintenance.module_alert_url,
+                    "urlLabel": maintenance.module_alert_url_label,
+                }
+            )
+
         if maintenance.module_offline_at and maintenance.module_offline_at <= now:
             representation["status"] = 0
             representation["moduleStatus"] = 0
