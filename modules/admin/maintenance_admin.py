@@ -14,19 +14,25 @@ class MaintenanceAdmin(admin.ModelAdmin):
     list_display = [
         "module",
         "notification_center_at",
-        "module_notice_at",
+        "module_alert_at",
         "module_offline_at",
     ]
     fields = [
         "module",
         "notification_center_at",
-        "notification_message",
-        "module_notice_at",
-        "module_notice_text",
+        "notification_title",
+        "notification_body",
+        "module_alert_at",
+        "module_alert_body",
+        "module_alert_title",
+        "module_alert_type",
+        "module_alert_url",
+        "module_alert_url_label",
         "module_offline_at",
         "fallback_url",
         "app_reason",
         "button_label",
+        "is_deleted",
     ]
 
     def save_model(self, request, obj, form, change):

@@ -25,23 +25,22 @@ class TestMaintenanceAdmin(TestCase):
             timezone.now() + timedelta(days=2)
         ).replace(second=0, microsecond=0)
 
-    def test_scheduled_messages_show_errors_on_missing_text_fields(self):
+    def test_scheduled_messages_show_errors_on_missing_body_fields(self):
         module = baker.make(Module)
         admin_instance = admin.site.get_model_admin(Maintenance)
         form = admin_instance.get_form(self.request)(
             data={
                 "module": module.pk,
                 "button_label": "Bekijk op Amsterdam.nl",
-                "notification_center_at_0": self.future_date.strftime("%Y-%m-%d"),
-                "notification_center_at_1": self.future_date.strftime("%H:%M"),
-                "module_notice_at_0": "2026-12-01",
-                "module_notice_at_1": "14:37",
+                "notification_center_at_0": "2026-12-01",
+                "notification_center_at_1": "13:37",
+                "module_alert_title": "Maintenance alert",
+                "module_alert_at_0": "2026-12-01",
+                "module_alert_at_1": "14:37",
             }
         )
         self.assertFalse(form.is_valid())
-        self.assertEqual(
-            set(form.errors), {"notification_message", "module_notice_text"}
-        )
+        self.assertEqual(set(form.errors), {"notification_body", "module_alert_body"})
 
     def test_admin_form_creates_and_edits_without_module_side_effects(
         self,
@@ -51,15 +50,16 @@ class TestMaintenanceAdmin(TestCase):
         admin_instance = admin.site.get_model_admin(Maintenance)
         data = {
             "module": module.pk,
-            "notification_message": "Planned maintenance",
-            "module_notice_text": "Unavailable soon",
+            "notification_body": "Planned maintenance",
+            "module_alert_body": "Unavailable soon",
+            "module_alert_title": "Maintenance alert",
             "fallback_url": "https://amsterdam.nl/maintenance",
             "app_reason": "Maintenance",
             "button_label": "Read more",
         }
         for field in (
             "notification_center_at",
-            "module_notice_at",
+            "module_alert_at",
             "module_offline_at",
         ):
             data[f"{field}_0"] = self.future_date.strftime("%Y-%m-%d")
@@ -71,7 +71,7 @@ class TestMaintenanceAdmin(TestCase):
         self.assertIsNotNone(maintenance.pk)
         self.assertEqual(Module.objects.values().get(pk=module.pk), original)
 
-        data["module_notice_text"] = "Updated notice"
+        data["module_alert_body"] = "Updated alert"
         form = admin_instance.get_form(self.request, obj=maintenance)(
             data=data, instance=maintenance
         )
@@ -80,7 +80,7 @@ class TestMaintenanceAdmin(TestCase):
             self.request, form.save(commit=False), form, change=True
         )
         maintenance.refresh_from_db()
-        self.assertEqual(maintenance.module_notice_text, "Updated notice")
+        self.assertEqual(maintenance.module_alert_body, "Updated alert")
         self.assertEqual(Module.objects.values().get(pk=module.pk), original)
 
     def save_maintenance(self, maintenance, change=True):
