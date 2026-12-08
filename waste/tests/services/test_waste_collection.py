@@ -447,6 +447,13 @@ class WasteCollectionServiceTest(TestCase):
             [item["code"] for item in waste_types], ["Kerstbomen", "Rest", "GA"]
         )
 
+    def test_seasonal_kerstbomen_is_not_added_without_supported_waste_data(self):
+        with freezegun.freeze_time("2025-12-14"):
+            self.assertEqual(self.service.get_waste_types([], {}), [])
+            self.assertEqual(
+                self.service.get_waste_types([{"code": "Unsupported"}], {}), []
+            )
+
     def test_seasonal_kerstbomen_waste_type(self):
         expected = {
             "label": "Kerstboom",
@@ -464,10 +471,11 @@ class WasteCollectionServiceTest(TestCase):
             "info_link": None,
             "service_map_id": 7,
         }
+        source_data = [{"code": "Rest"}]
 
         for day in ["2025-12-14", "2025-12-27", "2025-12-31", "2026-01-01"]:
             with freezegun.freeze_time(day):
-                waste_types = self.service.get_waste_types([], {})
+                waste_types = self.service.get_waste_types(source_data, {})
                 kerstbomen = next(
                     item for item in waste_types if item["code"] == "Kerstbomen"
                 )
@@ -478,12 +486,19 @@ class WasteCollectionServiceTest(TestCase):
 
         for day in ["2025-12-13", "2026-01-18"]:
             with freezegun.freeze_time(day):
-                self.assertEqual(self.service.get_waste_types([], {}), [])
+                self.assertEqual(
+                    [
+                        item["code"]
+                        for item in self.service.get_waste_types(source_data, {})
+                    ],
+                    ["Rest"],
+                )
 
     def test_seasonal_kerstbomen_alert_and_sublabel_boundaries(self):
+        source_data = [{"code": "Rest"}]
         for day in ["2025-12-28", "2025-12-31", "2026-01-01"]:
             with freezegun.freeze_time(day):
-                item = self.service.get_waste_types([], {})[0]
+                item = self.service.get_waste_types(source_data, {})[0]
                 self.assertEqual(
                     item.get("sublabel"), "Inleveren tot en met 17 januari"
                 )
@@ -494,14 +509,16 @@ class WasteCollectionServiceTest(TestCase):
 
         for day in ["2026-01-02", "2026-01-17"]:
             with freezegun.freeze_time(day):
-                item = self.service.get_waste_types([], {})[0]
+                item = self.service.get_waste_types(source_data, {})[0]
                 self.assertIsNone(item["alert"])
                 self.assertEqual(
                     item.get("sublabel"), "Inleveren tot en met 17 januari"
                 )
 
         with freezegun.freeze_time("2025-12-27"):
-            self.assertNotIn("sublabel", self.service.get_waste_types([], {})[0])
+            self.assertNotIn(
+                "sublabel", self.service.get_waste_types(source_data, {})[0]
+            )
 
     def test_sort_waste_types_by_order(self):
         waste_types = [
