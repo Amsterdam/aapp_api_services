@@ -185,30 +185,50 @@ class TestReleaseDetailView(BasicAPITestCase):
         self.assertEqual(result["moduleFallbackUrl"], "https://amsterdam.nl/existing")
         self.assertEqual(result["moduleButtonLabel"], "Existing button")
 
-    def test_maintenance_does_not_override_inactive_modules_or_release_entries(self):
-        maintenance = baker.make(
+    def test_maintenance_does_not_override_inactive_module(self):
+        self.module_1.status = Module.Status.INACTIVE
+        self.module_1.app_reason = "Already inactive"
+        self.module_1.save()
+        url = reverse("modules-release-detail", kwargs={"version": "latest"})
+        response_without_maintenance = self.client.get(url)
+        self.assertEqual(response_without_maintenance.status_code, 200)
+
+        baker.make(
             Maintenance,
             module=self.module_1,
             module_offline_at=timezone.now(),
             app_reason="Maintenance reason",
         )
+        cache.clear()
+
+        response_with_maintenance = self.client.get(url)
+
+        self.assertEqual(
+            response_with_maintenance.data, response_without_maintenance.data
+        )
+
+    def test_maintenance_does_not_override_inactive_release_entry(self):
         release_entry = self.release_2_10.releasemodulestatus_set.get()
+        release_entry.status = ReleaseModuleStatus.Status.INACTIVE
+        release_entry.app_reason = "Already inactive"
+        release_entry.save()
         url = reverse("modules-release-detail", kwargs={"version": "latest"})
-        for inactive in (self.module_1, release_entry):
-            with self.subTest(inactive=type(inactive).__name__):
-                inactive.status = 0
-                inactive.app_reason = "Already inactive"
-                inactive.save()
-                maintenance.is_deleted = True
-                maintenance.save()
-                cache.clear()
-                baseline = self.client.get(url).data
-                maintenance.is_deleted = False
-                maintenance.save()
-                cache.clear()
-                self.assertEqual(self.client.get(url).data, baseline)
-                inactive.status = 1
-                inactive.save()
+        response_without_maintenance = self.client.get(url)
+        self.assertEqual(response_without_maintenance.status_code, 200)
+
+        baker.make(
+            Maintenance,
+            module=self.module_1,
+            module_offline_at=timezone.now(),
+            app_reason="Maintenance reason",
+        )
+        cache.clear()
+
+        response_with_maintenance = self.client.get(url)
+
+        self.assertEqual(
+            response_with_maintenance.data, response_without_maintenance.data
+        )
 
     def test_inactive_release_version(self):
         url = reverse("modules-release-detail", kwargs={"version": "2.0.0"})
