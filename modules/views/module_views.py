@@ -96,10 +96,10 @@ class ReleaseDetailView(generics.GenericAPIView):
             maintenance_by_module[maintenance.module_id].append(maintenance)
         return maintenance_by_module
 
-    def get_releaseNotes(self, obj: AppRelease) -> str:
+    def get_release_notes(self, obj: AppRelease) -> str:
         return obj.release_notes
 
-    def get_latestReleaseNotes(self, obj: AppRelease) -> str:
+    def get_latest_release_notes(self, obj: AppRelease) -> str:
         latest_release = VersionQueries.get_highest_published_release()
         return latest_release.release_notes if latest_release else None
 
@@ -121,15 +121,15 @@ class ReleaseDetailView(generics.GenericAPIView):
             result = timezone.localtime(obj.deprecated).strftime(DEFAULT_DATE_FORMAT)
         return result
 
-    def get_latestVersion(self, obj: AppRelease) -> str:
+    def get_latest_version(self, obj: AppRelease) -> str:
         latest_release = VersionQueries.get_highest_published_release()
         return latest_release.version if latest_release else None
 
-    def get_isDeprecated(self, obj: AppRelease) -> bool:
+    def get_is_deprecated(self, obj: AppRelease) -> bool:
         today = timezone.now()
         return obj.deprecated is not None and today >= obj.deprecated
 
-    def get_isSupported(self, obj: AppRelease) -> bool:
+    def get_is_supported(self, obj: AppRelease) -> bool:
         today = timezone.now()
         return obj.unpublished is None or obj.unpublished >= today
 
@@ -255,17 +255,17 @@ class ReleaseDetailView(generics.GenericAPIView):
 
         response_data = {
             "version": release.version,
-            "releaseNotes": self.get_releaseNotes(release),
-            "isSupported": self.get_isSupported(release),
-            "isDeprecated": self.get_isDeprecated(release),
+            "releaseNotes": self.get_release_notes(release),
+            "isSupported": self.get_is_supported(release),
+            "isDeprecated": self.get_is_deprecated(release),
             "published": self.get_published(release),
             "unpublished": self.get_unpublished(release),
             "deprecated": self.get_deprecated(release),
             "created": release.created,
             "modified": release.modified,
             "modules": self.get_modules_data(modules, maintenance_by_module, now),
-            "latestVersion": self.get_latestVersion(release),
-            "latestReleaseNotes": self.get_latestReleaseNotes(release),
+            "latestVersion": self.get_latest_version(release),
+            "latestReleaseNotes": self.get_latest_release_notes(release),
         }
 
         serializer = self.get_serializer(response_data)
