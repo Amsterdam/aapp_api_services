@@ -87,11 +87,24 @@ class Maintenance(models.Model):
         blank=True,
         default="Gepland onderhoud",
     )
-    notification_message = models.TextField(
+    notification_body = models.TextField(
         "Bericht in berichtencentrum", max_length=1000, blank=True
     )
-    module_notice_at = models.DateTimeField("Modulemelding op", blank=True, null=True)
-    module_notice_text = models.TextField("Tekst modulemelding", blank=True)
+    module_alert_at = models.DateTimeField("Modulemelding op", blank=True, null=True)
+    module_alert_body = models.TextField("Tekst modulemelding", blank=True)
+    module_alert_title = models.CharField(
+        "Titel modulemelding", max_length=200, blank=True
+    )
+    module_alert_type = models.CharField(
+        "Type modulemelding",
+        choices=[("info", "info"), ("warning", "warning"), ("error", "error")],
+        max_length=10,
+        blank=True,
+    )
+    module_alert_url = models.URLField("URL modulemelding", max_length=500, blank=True)
+    module_alert_url_label = models.CharField(
+        "Label URL modulemelding", max_length=150, blank=True
+    )
     module_offline_at = models.DateTimeField("Module offline op", blank=True, null=True)
     fallback_url = models.URLField(
         max_length=500,
@@ -122,20 +135,21 @@ class Maintenance(models.Model):
         super().clean()
 
         errors = {}
-        if (
-            self.notification_center_at
-            and not (self.notification_message or "").strip()
-        ):
-            errors["notification_message"] = (
+        if self.notification_center_at and not (self.notification_body or "").strip():
+            errors["notification_body"] = (
                 "Vul een bericht in als een aankondigingsdatum is ingesteld."
             )
         if self.notification_center_at and not (self.notification_title or "").strip():
             errors["notification_title"] = (
                 "Vul een titel in als een aankondigingsdatum is ingesteld."
             )
-        if self.module_notice_at and not (self.module_notice_text or "").strip():
-            errors["module_notice_text"] = (
+        if self.module_alert_at and not (self.module_alert_body or "").strip():
+            errors["module_alert_body"] = (
                 "Vul een modulemelding in als een datum voor de modulemelding is ingesteld."
+            )
+        if self.module_alert_at and not (self.module_alert_title or "").strip():
+            errors["module_alert_title"] = (
+                "Vul een titel in als een datum voor de modulemelding is ingesteld."
             )
         if errors:
             raise ValidationError(errors)

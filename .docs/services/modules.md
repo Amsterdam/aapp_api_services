@@ -27,7 +27,7 @@ The modules service provides the Amsterdam App with its module catalogue, releas
 Maintenance information can describe three planned stages:
 
 - A notification-center announcement, typically about one week before maintenance.
-- A notice within the module, typically about two days before maintenance.
+- An alert within the module, typically about two days before maintenance.
 - The module being offline during maintenance.
 
 From the first scheduled maintenance stage, populated maintenance reason, fallback URL, and button label values override the corresponding module information in release responses. At the offline date, the response marks the module inactive.
