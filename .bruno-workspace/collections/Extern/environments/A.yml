@@ -1,7 +1,7 @@
 name: A
 variables:
   - name: DrupalBaseUrl
-    value: https://dvo.amsterdam.nl/graphql
+    value: https://www.amsterdam.nl/graphql
   - name: DrupalBasicAuthUsername
     value: amsterdam
   - secret: true

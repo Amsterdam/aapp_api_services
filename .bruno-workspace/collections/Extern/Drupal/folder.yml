@@ -4,7 +4,6 @@ info:
   seq: 5
 
 request:
-  auth:
-    type: basic
-    username: "{{DrupalBasicAuthUsername}}"
-    password: "{{DrupalBasicAuthPassWord}}"
+  headers:
+    - name: User-Agent
+      value: brBdLHDfujFER4gFoP6s
