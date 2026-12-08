@@ -193,11 +193,33 @@ class TestMaintenanceAdmin(TestCase):
                 },
                 instance=maintenance,
             )
-            self.assertFalse(form.is_valid())
-            self.assertEqual(
-                set(form.errors), {"notification_center_at", "notification_body"}
+            self.assertTrue(form.is_valid(), form.errors)
+            admin_instance.save_model(
+                self.request, form.save(commit=False), form, change=True
             )
+            maintenance.refresh_from_db()
+            self.assertEqual(maintenance.notification_center_at, self.future_date)
+            self.assertEqual(maintenance.notification_body, "Onderhoud")
             self.assertFalse(ScheduledNotification.objects.exists())
+
+    def test_notification_fields_become_readonly_after_delivery(self):
+        maintenance = baker.make(
+            Maintenance,
+            notification_center_at=self.future_date,
+            notification_body="Onderhoud",
+        )
+        admin_instance = admin.site.get_model_admin(Maintenance)
+
+        with freeze_time(self.future_date + timedelta(days=1)):
+            self.assertCountEqual(
+                admin_instance.get_readonly_fields(self.request, maintenance),
+                (
+                    "module",
+                    "notification_center_at",
+                    "notification_title",
+                    "notification_body",
+                ),
+            )
 
 
 class TestNotificationAdmin(TestCase):

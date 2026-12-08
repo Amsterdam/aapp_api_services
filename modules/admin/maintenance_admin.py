@@ -35,6 +35,23 @@ class MaintenanceAdmin(admin.ModelAdmin):
         "is_deleted",
     ]
 
+    def get_readonly_fields(self, request, obj=None):
+        readonly_fields = list(super().get_readonly_fields(request, obj))
+        if (
+            obj
+            and obj.notification_center_at
+            and obj.notification_center_at <= timezone.now()
+        ):
+            readonly_fields.extend(
+                (
+                    "module",
+                    "notification_center_at",
+                    "notification_title",
+                    "notification_body",
+                )
+            )
+        return readonly_fields
+
     def save_model(self, request, obj, form, change):
         previous = None
         if change:

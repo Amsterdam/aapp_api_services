@@ -50,7 +50,7 @@ class TestMaintenanceModel(TestCase):
             maintenance.full_clean()
         self.assertEqual(set(error.exception.message_dict), {"notification_center_at"})
 
-    def test_sent_notification_module_date_and_message_cannot_be_changed(self):
+    def test_sent_notification_module_date_title_and_body_cannot_be_changed(self):
         past_date = timezone.now() - timedelta(days=1)
         maintenance = baker.make(
             Maintenance,
@@ -63,6 +63,8 @@ class TestMaintenanceModel(TestCase):
             ("notification_center_at", timezone.now() + timedelta(days=1)),
             ("notification_center_at", past_date - timedelta(hours=1)),
             ("notification_center_at", None),
+            ("notification_title", "Changed announcement title"),
+            ("notification_title", ""),
             ("notification_body", "Changed announcement"),
             ("notification_body", ""),
         ):

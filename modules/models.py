@@ -140,7 +140,12 @@ class Maintenance(models.Model):
         previous = (
             type(self)
             .objects.filter(pk=self.pk)
-            .values("module_id", "notification_center_at", "notification_body")
+            .values(
+                "module_id",
+                "notification_center_at",
+                "notification_title",
+                "notification_body",
+            )
             .first()
             if self.pk
             else None
@@ -158,6 +163,10 @@ class Maintenance(models.Model):
             if self.notification_center_at != previous["notification_center_at"]:
                 errors["notification_center_at"] = (
                     "De datum voor de notificatie kan niet meer worden gewijzigd na verzending."
+                )
+            if self.notification_title != previous["notification_title"]:
+                errors["notification_title"] = (
+                    "De titel kan niet meer worden gewijzigd na verzending."
                 )
             if self.notification_body != previous["notification_body"]:
                 errors["notification_body"] = (
