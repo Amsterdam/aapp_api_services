@@ -27,8 +27,8 @@ class TestMaintenanceModel(TestCase):
             button_label="Original label",
         )
         self.content = {
-            "notification_message": "Maintenance announcement",
-            "module_notice_text": "Temporarily unavailable",
+            "notification_body": "Maintenance announcement",
+            "module_alert_body": "Temporarily unavailable",
         }
 
     def test_persists_all_fields_and_protects_linked_module(self):
@@ -36,7 +36,7 @@ class TestMaintenanceModel(TestCase):
         values = {
             **self.content,
             "notification_center_at": now,
-            "module_notice_at": now + timedelta(hours=1),
+            "module_alert_at": now + timedelta(hours=1),
             "module_offline_at": now + timedelta(hours=2),
             "fallback_url": "https://amsterdam.nl/maintenance",
             "app_reason": "Planned maintenance",
@@ -53,15 +53,17 @@ class TestMaintenanceModel(TestCase):
 
     def test_scheduled_messages_require_nonblank_text(self):
         for date_field, text_field in (
-            ("notification_center_at", "notification_message"),
-            ("module_notice_at", "module_notice_text"),
+            ("notification_center_at", "notification_body"),
+            ("notification_center_at", "notification_title"),
+            ("module_alert_at", "module_alert_body"),
+            ("module_alert_at", "module_alert_title"),
         ):
             for text in ("", "   "):
                 with self.subTest(date_field=date_field, text=text):
                     values = {
                         **self.content,
                         "notification_center_at": timezone.now(),
-                        "module_notice_at": timezone.now(),
+                        "module_alert_at": timezone.now(),
                         text_field: text,
                     }
                     maintenance = baker.prepare(
