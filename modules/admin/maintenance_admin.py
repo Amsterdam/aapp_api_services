@@ -62,7 +62,7 @@ class MaintenanceAdmin(admin.ModelAdmin):
                 ).delete_maintenance_notification(previous)
         super().save_model(request, obj, form, change)
         service = MaintenanceNotificationService(obj.module.slug)
-        if obj.notification_center_at is None:
+        if obj.is_deleted or obj.notification_center_at is None:
             service.delete_maintenance_notification(obj)
         elif obj.notification_center_at > timezone.now():
             notification_changed = (
