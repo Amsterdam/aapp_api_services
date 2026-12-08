@@ -17,6 +17,7 @@ class MaintenanceAdmin(admin.ModelAdmin):
     fields = [
         "module",
         "notification_center_at",
+        "notification_title",
         "notification_message",
         "module_notice_at",
         "module_notice_text",
@@ -24,4 +25,5 @@ class MaintenanceAdmin(admin.ModelAdmin):
         "fallback_url",
         "app_reason",
         "button_label",
+        "is_deleted",
     ]
