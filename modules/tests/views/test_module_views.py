@@ -1,15 +1,20 @@
+from datetime import timedelta
+
 from django.core.cache import cache
 from django.urls import reverse
+from django.utils import timezone
+from freezegun import freeze_time
 from model_bakery import baker
 
 from core.tests.test_authentication import BasicAPITestCase, BasicInternalAPITestCase
 from modules.icons import ModuleIconPath
-from modules.models import AppRelease, Module, ReleaseModuleStatus
+from modules.models import AppRelease, Maintenance, Module, ReleaseModuleStatus
 
 
 class TestReleaseDetailView(BasicAPITestCase):
     def setUp(self):
         super().setUp()
+        cache.clear()
 
         self.module_1 = baker.make(Module, slug="module-1")
         self.module_2 = baker.make(Module, slug="module-2")
@@ -99,6 +104,249 @@ class TestReleaseDetailView(BasicAPITestCase):
         response = self.client.get(url, headers=self.api_headers)
         self.assertEqual(response.status_code, 200)
         self.assertEqual(response.data["modules"][0]["status"], 0)
+
+    def test_maintenance_stages_override_only_response_fields(self):
+        now = timezone.now()
+        original_module = Module.objects.values().get(pk=self.module_1.pk)
+        maintenance = baker.make(
+            Maintenance,
+            module=self.module_1,
+            module_alert_at=now + timedelta(days=1),
+            module_alert_type="warning",
+            module_alert_title="Planned maintenance",
+            module_alert_body="Maintenance announced",
+            module_offline_at=now + timedelta(days=2),
+            app_reason="Planned maintenance",
+            fallback_url="https://amsterdam.nl/maintenance",
+            button_label="Maintenance details",
+        )
+        for version in ("2.10.0", "latest"):
+            url = reverse("modules-release-detail", kwargs={"version": version})
+            maintenance.is_deleted = False
+            maintenance.save()
+            cache.clear()
+            baseline = self.client.get(url).data["modules"][0]
+            self.assertEqual(baseline["status"], original_module["status"])
+            self.assertEqual(baseline["moduleAppReason"], original_module["app_reason"])
+            self.assertEqual(baseline["alerts"], [])
+            for days, deleted in ((1, False), (2, False), (2, True)):
+                with self.subTest(version=version, days=days, deleted=deleted):
+                    maintenance.is_deleted = deleted
+                    maintenance.save()
+                    cache.clear()
+                    with freeze_time(now + timedelta(days=days)):
+                        result = self.client.get(url).data["modules"][0]
+                    expected = dict(baseline)
+                    if not deleted:
+                        expected.update(
+                            alerts=[
+                                {
+                                    "type": "warning",
+                                    "title": "Planned maintenance",
+                                    "body": "Maintenance announced",
+                                    "url": "",
+                                    "urlLabel": "",
+                                }
+                            ],
+                        )
+                        if days == 2:
+                            expected.update(
+                                status=0,
+                                moduleStatus=0,
+                                moduleAppReason=maintenance.app_reason,
+                                moduleFallbackUrl=maintenance.fallback_url,
+                                moduleButtonLabel=maintenance.button_label,
+                            )
+                    self.assertEqual(result, expected)
+                    self.assertEqual(
+                        Module.objects.values().get(pk=self.module_1.pk),
+                        original_module,
+                    )
+
+    def test_multiple_maintenance_records_show_all_due_alerts(self):
+        now = timezone.now()
+        for title in ("First maintenance", "Second maintenance"):
+            baker.make(
+                Maintenance,
+                module=self.module_1,
+                module_alert_at=now - timedelta(minutes=1),
+                module_alert_type="warning",
+                module_alert_title=title,
+                module_alert_body="Maintenance announced",
+                module_offline_at=now + timedelta(days=1),
+            )
+        baker.make(
+            Maintenance,
+            module=self.module_1,
+            module_alert_at=now - timedelta(minutes=1),
+            module_offline_at=now - timedelta(minutes=1),
+            is_deleted=True,
+        )
+        baker.make(
+            Maintenance,
+            module=self.module_1,
+            module_alert_at=now + timedelta(days=1),
+        )
+
+        response = self.client.get(
+            reverse("modules-release-detail", kwargs={"version": "latest"})
+        )
+
+        self.assertEqual(response.status_code, 200)
+        result = response.data["modules"][0]
+        self.assertEqual(result["status"], Module.Status.ACTIVE)
+        self.assertEqual(result["moduleStatus"], Module.Status.ACTIVE)
+        self.assertEqual(
+            result["alerts"],
+            [
+                {
+                    "type": "warning",
+                    "title": title,
+                    "body": "Maintenance announced",
+                    "url": "",
+                    "urlLabel": "",
+                }
+                for title in ("First maintenance", "Second maintenance")
+            ],
+        )
+
+    def test_offline_maintenance_takes_priority_over_newer_alert(self):
+        now = timezone.now()
+        baker.make(
+            Maintenance,
+            module=self.module_1,
+            module_offline_at=now - timedelta(minutes=1),
+            app_reason="Ongoing outage",
+            fallback_url="https://amsterdam.nl/outage",
+            button_label="Outage details",
+        )
+        baker.make(
+            Maintenance,
+            module=self.module_1,
+            module_alert_at=now - timedelta(minutes=1),
+            module_alert_title="Upcoming maintenance",
+            module_alert_body="Maintenance announced",
+            module_offline_at=now + timedelta(days=1),
+            app_reason="Upcoming outage",
+            fallback_url="https://amsterdam.nl/upcoming",
+            button_label="Upcoming details",
+        )
+
+        response = self.client.get(
+            reverse("modules-release-detail", kwargs={"version": "latest"})
+        )
+
+        self.assertEqual(response.status_code, 200)
+        result = response.data["modules"][0]
+        self.assertEqual(result["status"], Module.Status.INACTIVE)
+        self.assertEqual(result["moduleStatus"], Module.Status.INACTIVE)
+        self.assertEqual(result["moduleAppReason"], "Ongoing outage")
+        self.assertEqual(result["moduleFallbackUrl"], "https://amsterdam.nl/outage")
+        self.assertEqual(result["moduleButtonLabel"], "Outage details")
+
+    def test_multiple_offline_maintenance_records_use_one_records_details(self):
+        now = timezone.now()
+        for reason, url in (
+            ("First outage", "https://amsterdam.nl/first"),
+            ("Second outage", "https://amsterdam.nl/second"),
+        ):
+            baker.make(
+                Maintenance,
+                module=self.module_1,
+                module_offline_at=now - timedelta(minutes=1),
+                app_reason=reason,
+                fallback_url=url,
+                button_label=reason,
+            )
+
+        response = self.client.get(
+            reverse("modules-release-detail", kwargs={"version": "latest"})
+        )
+
+        self.assertEqual(response.status_code, 200)
+        result = response.data["modules"][0]
+        self.assertEqual(result["status"], Module.Status.INACTIVE)
+        self.assertEqual(result["moduleStatus"], Module.Status.INACTIVE)
+        self.assertIn(
+            (
+                result["moduleAppReason"],
+                result["moduleFallbackUrl"],
+                result["moduleButtonLabel"],
+            ),
+            [
+                ("First outage", "https://amsterdam.nl/first", "First outage"),
+                ("Second outage", "https://amsterdam.nl/second", "Second outage"),
+            ],
+        )
+
+    def test_empty_maintenance_fields_keep_existing_response_values(self):
+        Module.objects.filter(pk=self.module_1.pk).update(
+            app_reason="Existing reason",
+            fallback_url="https://amsterdam.nl/existing",
+            button_label="Existing button",
+        )
+        baker.make(
+            Maintenance,
+            module=self.module_1,
+            module_offline_at=timezone.now() - timedelta(minutes=1),
+            app_reason="",
+            fallback_url=None,
+            button_label="",
+        )
+        response = self.client.get(
+            reverse("modules-release-detail", kwargs={"version": "latest"}),
+            headers=self.api_headers,
+        )
+
+        result = response.data["modules"][0]
+        self.assertEqual(result["moduleAppReason"], "Existing reason")
+        self.assertEqual(result["moduleFallbackUrl"], "https://amsterdam.nl/existing")
+        self.assertEqual(result["moduleButtonLabel"], "Existing button")
+
+    def test_maintenance_does_not_override_inactive_module(self):
+        self.module_1.status = Module.Status.INACTIVE
+        self.module_1.app_reason = "Already inactive"
+        self.module_1.save()
+        url = reverse("modules-release-detail", kwargs={"version": "latest"})
+        response_without_maintenance = self.client.get(url)
+        self.assertEqual(response_without_maintenance.status_code, 200)
+
+        baker.make(
+            Maintenance,
+            module=self.module_1,
+            module_offline_at=timezone.now(),
+            app_reason="Maintenance reason",
+        )
+        cache.clear()
+
+        response_with_maintenance = self.client.get(url)
+
+        self.assertEqual(
+            response_with_maintenance.data, response_without_maintenance.data
+        )
+
+    def test_maintenance_does_not_override_inactive_release_entry(self):
+        release_entry = self.release_2_10.releasemodulestatus_set.get()
+        release_entry.status = ReleaseModuleStatus.Status.INACTIVE
+        release_entry.app_reason = "Already inactive"
+        release_entry.save()
+        url = reverse("modules-release-detail", kwargs={"version": "latest"})
+        response_without_maintenance = self.client.get(url)
+        self.assertEqual(response_without_maintenance.status_code, 200)
+
+        baker.make(
+            Maintenance,
+            module=self.module_1,
+            module_offline_at=timezone.now(),
+            app_reason="Maintenance reason",
+        )
+        cache.clear()
+
+        response_with_maintenance = self.client.get(url)
+
+        self.assertEqual(
+            response_with_maintenance.data, response_without_maintenance.data
+        )
 
     def test_inactive_release_version(self):
         url = reverse("modules-release-detail", kwargs={"version": "2.0.0"})

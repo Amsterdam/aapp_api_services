@@ -7,10 +7,7 @@
 #
 #################################################
 
-pr:
-  branches:
-    include:
-      - "*"
+pr: none
 
 # Disable CI triggers for pushes/merges in this pipeline
 trigger: none

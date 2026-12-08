@@ -81,7 +81,7 @@ class WasteCollectionService(WasteCollectionAbstractService):
 
         sorted_waste_types = self.sort_waste_types_by_order(waste_types)
         today = date.today()
-        if self._is_kerstbomen_season(today):
+        if sorted_waste_types and self._is_kerstbomen_season(today):
             sorted_waste_types.insert(0, self._get_kerstbomen_waste_type(today))
 
         return sorted_waste_types
@@ -97,18 +97,18 @@ class WasteCollectionService(WasteCollectionAbstractService):
     @staticmethod
     def _get_kerstbomen_waste_type(today: date) -> dict:
         item = {
-            "label": "Kerstbomen",
+            "label": "Kerstboom",
             "code": "Kerstbomen",
-            "curb_rules": "28 december tot en met 17 januari",
+            "curb_rules": "",
             "alert": (
-                "31 december en 1 januari geen kerstbomen plaatsen."
+                "Zet op 31 december en 1 januari <b>geen</b> kerstbomen op straat"
                 if today.month == 12 or today.day == 1
                 else None
             ),
-            "note": "<p><b>Waar moet u op letten:</b> Kerstboom schoon, zonder versiering, lampjes en pot.<br><br><b>Eerder of later inleveren:</b> Breng deze naar een recyclepunt.</p><p><b>Kunstkerstbomen:</b> Breng deze naar de kringloop, een recyclepunt of bij het grof afval.</p>",
-            "days_array": [],
-            "how": None,
-            "where": "",
+            "note": "<p><b>Wanneer:</b> 28 december tot en met 17 januari. <b>Niet</b> op 31 december en 1 januari</p><p><b>Eerder of later inleveren:</b> Breng uw boom naar een recyclepunt</p><p><b>Kunstkerstbomen:</b> Naar de kringloop, een recyclepunt of bij het grof afval</p>",
+            "days_array": None,
+            "how": "Zonder versiering, lampjes en pot",
+            "where": "Op een inleverplek voor kerstbomen",
             "button_text": None,
             "url": None,
             "frequency": None,
@@ -117,7 +117,7 @@ class WasteCollectionService(WasteCollectionAbstractService):
             "service_map_id": 7,
         }
         if today.month == 1 or today.day >= 28:
-            item["sublabel"] = "Inleveren tot 17 januari"
+            item["sublabel"] = "Inleveren tot en met 17 januari"
         return item
 
     def sort_waste_types_by_order(self, waste_types: list[dict]) -> list[dict]:
