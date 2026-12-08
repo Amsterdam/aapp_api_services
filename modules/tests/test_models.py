@@ -54,6 +54,7 @@ class TestMaintenanceModel(TestCase):
     def test_scheduled_messages_require_nonblank_text(self):
         for date_field, text_field in (
             ("notification_center_at", "notification_message"),
+            ("notification_center_at", "notification_title"),
             ("module_notice_at", "module_notice_text"),
         ):
             for text in ("", "   "):
