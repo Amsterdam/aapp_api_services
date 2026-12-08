@@ -56,6 +56,14 @@ class MaintenanceAdmin(admin.ModelAdmin):
         previous = None
         if change:
             previous = Maintenance.objects.select_related("module").get(pk=obj.pk)
+            if (
+                previous.notification_center_at
+                and previous.notification_center_at <= timezone.now()
+            ):
+                obj.module = previous.module
+                obj.notification_center_at = previous.notification_center_at
+                obj.notification_title = previous.notification_title
+                obj.notification_body = previous.notification_body
             if previous.module_id != obj.module_id:
                 MaintenanceNotificationService(
                     previous.module.slug
