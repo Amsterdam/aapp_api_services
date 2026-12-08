@@ -12,8 +12,10 @@ from rest_framework.response import Response
 from core.authentication import InternalAPIKeyAuthentication
 from core.utils.openapi_utils import custom_extend_schema, extend_schema_for_api_key
 from modules.exceptions import ReleaseNotFoundException
+from modules.icons import ModuleIconPath
 from modules.models import AppRelease, Maintenance, ReleaseModuleStatus
 from modules.serializers.release_serializers import (
+    DEFAULT_DATE_FORMAT,
     AppReleaseSerializer,
     AppReleaseUpdateRequestSerializer,
     AppReleaseUpdateResponseSerializer,
@@ -24,7 +26,7 @@ from modules.utils import VersionQueries
 logger = logging.getLogger(__name__)
 
 
-class ReleaseDetailView(generics.RetrieveUpdateAPIView):
+class ReleaseDetailView(generics.GenericAPIView):
     """
     View for both retrieving and updating the details of a specific app release.
     The release is identified by its version number, which is provided as a URL parameter.
@@ -94,6 +96,146 @@ class ReleaseDetailView(generics.RetrieveUpdateAPIView):
             maintenance_by_module[maintenance.module_id].append(maintenance)
         return maintenance_by_module
 
+    def get_releaseNotes(self, obj: AppRelease) -> str:
+        return obj.release_notes
+
+    def get_latestReleaseNotes(self, obj: AppRelease) -> str:
+        latest_release = VersionQueries.get_highest_published_release()
+        return latest_release.release_notes if latest_release else None
+
+    def get_published(self, obj: AppRelease) -> str:
+        result = None
+        if obj.published:
+            result = timezone.localtime(obj.published).strftime(DEFAULT_DATE_FORMAT)
+        return result
+
+    def get_unpublished(self, obj: AppRelease) -> str:
+        result = None
+        if obj.unpublished:
+            result = timezone.localtime(obj.unpublished).strftime(DEFAULT_DATE_FORMAT)
+        return result
+
+    def get_deprecated(self, obj: AppRelease) -> str:
+        result = None
+        if obj.deprecated:
+            result = timezone.localtime(obj.deprecated).strftime(DEFAULT_DATE_FORMAT)
+        return result
+
+    def get_latestVersion(self, obj: AppRelease) -> str:
+        latest_release = VersionQueries.get_highest_published_release()
+        return latest_release.version if latest_release else None
+
+    def get_isDeprecated(self, obj: AppRelease) -> bool:
+        today = timezone.now()
+        return obj.deprecated is not None and today >= obj.deprecated
+
+    def get_isSupported(self, obj: AppRelease) -> bool:
+        today = timezone.now()
+        return obj.unpublished is None or obj.unpublished >= today
+
+    def get_status(self, module):
+        if (
+            module.status == ReleaseModuleStatus.Status.INACTIVE
+            or module.module_version.module.status
+            == ReleaseModuleStatus.Status.INACTIVE
+        ):
+            return ReleaseModuleStatus.Status.INACTIVE
+        return ReleaseModuleStatus.Status.ACTIVE
+
+    def get_offline_maintenance(self, maintenance_records, now):
+        return next(
+            (
+                maintenance
+                for maintenance in maintenance_records
+                if maintenance.module_offline_at
+                and maintenance.module_offline_at <= now
+            ),
+            None,
+        )
+
+    def get_alerts(self, maintenance_records, now):
+        alerts = []
+        for maintenance in maintenance_records:
+            if maintenance.module_alert_at and maintenance.module_alert_at <= now:
+                alerts.append(
+                    {
+                        "type": maintenance.module_alert_type,
+                        "title": maintenance.module_alert_title,
+                        "body": maintenance.module_alert_body,
+                        "url": maintenance.module_alert_url,
+                        "urlLabel": maintenance.module_alert_url_label,
+                    }
+                )
+        return alerts
+
+    def get_module_status_data(self, module, maintenance_records, now):
+        module_obj = module.module_version.module
+        status = self.get_status(module)
+        offline_maintenance = (
+            self.get_offline_maintenance(maintenance_records, now)
+            if status == ReleaseModuleStatus.Status.ACTIVE
+            else None
+        )
+        status_data = {
+            "status": status,
+            "moduleStatus": module_obj.status,
+            "moduleAppReason": module_obj.app_reason,
+            "moduleFallbackUrl": module_obj.fallback_url,
+            "moduleButtonLabel": module_obj.button_label,
+            "alerts": (
+                self.get_alerts(maintenance_records, now)
+                if status == ReleaseModuleStatus.Status.ACTIVE
+                else []
+            ),
+        }
+
+        if offline_maintenance:
+            status_data.update(
+                status=ReleaseModuleStatus.Status.INACTIVE,
+                moduleStatus=ReleaseModuleStatus.Status.INACTIVE,
+                moduleAppReason=(
+                    offline_maintenance.app_reason or status_data["moduleAppReason"]
+                ),
+                moduleFallbackUrl=(
+                    offline_maintenance.fallback_url or status_data["moduleFallbackUrl"]
+                ),
+                moduleButtonLabel=(
+                    offline_maintenance.button_label or status_data["moduleButtonLabel"]
+                ),
+            )
+        return status_data
+
+    def get_module_data(self, module, maintenance_by_module, now):
+        module_version = module.module_version
+        module_obj = module_version.module
+        maintenance_records = maintenance_by_module.get(module_version.module_id, [])
+        icon_name = module_version.icon
+
+        return {
+            "moduleSlug": module_obj.slug,
+            "version": module_version.version,
+            "title": module_version.title,
+            "description": module_version.description,
+            "icon": icon_name,
+            "iconPath": (
+                ModuleIconPath.get(icon_name, ModuleIconPath["info"])
+                if icon_name
+                else ModuleIconPath["info"]
+            ),
+            **self.get_module_status_data(module, maintenance_records, now),
+            "releaseStatus": module.status,
+            "releaseAppReason": module.app_reason,
+            "releaseFallbackUrl": module.fallback_url,
+            "releaseButtonLabel": module.button_label,
+            "sortOrder": module.sort_order,
+        }
+
+    def get_modules_data(self, modules, maintenance_by_module, now):
+        return [
+            self.get_module_data(module, maintenance_by_module, now)
+            for module in modules
+        ]
+
     @custom_extend_schema(
         success_response=AppReleaseSerializer,
         description=(
@@ -108,15 +250,25 @@ class ReleaseDetailView(generics.RetrieveUpdateAPIView):
     def get(self, request, *args, **kwargs):
         release = self.get_object()
         now = timezone.now()
+        modules = release.releasemodulestatus_set.all()
         maintenance_by_module = self.check_maintenance(release, now)
-        serializer = self.get_serializer(
-            release,
-            context={
-                **self.get_serializer_context(),
-                "maintenance_by_module": maintenance_by_module,
-                "maintenance_now": now,
-            },
-        )
+
+        response_data = {
+            "version": release.version,
+            "releaseNotes": self.get_releaseNotes(release),
+            "isSupported": self.get_isSupported(release),
+            "isDeprecated": self.get_isDeprecated(release),
+            "published": self.get_published(release),
+            "unpublished": self.get_unpublished(release),
+            "deprecated": self.get_deprecated(release),
+            "created": release.created,
+            "modified": release.modified,
+            "modules": self.get_modules_data(modules, maintenance_by_module, now),
+            "latestVersion": self.get_latestVersion(release),
+            "latestReleaseNotes": self.get_latestReleaseNotes(release),
+        }
+
+        serializer = self.get_serializer(response_data)
         return Response(serializer.data, status=status.HTTP_200_OK)
 
     @extend_schema_for_api_key(
