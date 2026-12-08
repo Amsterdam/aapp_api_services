@@ -29,6 +29,7 @@ class TestMaintenanceModel(TestCase):
         self.content = {
             "notification_body": "Maintenance announcement",
             "module_alert_body": "Temporarily unavailable",
+            "module_alert_title": "Maintenance notice",
         }
 
     def test_persists_all_fields_and_protects_linked_module(self):

@@ -27,7 +27,7 @@ The modules service provides the Amsterdam App with its module catalogue, releas
 Maintenance information can describe three planned stages:
 
 - A notification-center announcement, typically about one week before maintenance.
-- A notice within the module, typically about two days before maintenance.
+- An alert within the module, typically about two days before maintenance.
 - The module being offline during maintenance.
 
 These are planning stages, not automatic transitions: saving maintenance information does not send an announcement or change the module's availability.

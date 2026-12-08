@@ -28,6 +28,7 @@ class TestMaintenanceAdmin(TestCase):
                 "button_label": "Bekijk op Amsterdam.nl",
                 "notification_center_at_0": "2026-12-01",
                 "notification_center_at_1": "13:37",
+                "module_alert_title": "Maintenance alert",
                 "module_alert_at_0": "2026-12-01",
                 "module_alert_at_1": "14:37",
             }
@@ -45,6 +46,7 @@ class TestMaintenanceAdmin(TestCase):
             "module": module.pk,
             "notification_body": "Planned maintenance",
             "module_alert_body": "Unavailable soon",
+            "module_alert_title": "Maintenance alert",
             "fallback_url": "https://amsterdam.nl/maintenance",
             "app_reason": "Maintenance",
             "button_label": "Read more",
