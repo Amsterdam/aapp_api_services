@@ -247,6 +247,7 @@ class DvOClient:
         async with self._session.post(
             self.api_url,
             json={"query": query, "variables": dict(variables or {})},
+            headers={"User-Agent": "Amsterdam-App/1.0"},
         ) as response:
             response.raise_for_status()
             payload = await response.json()
