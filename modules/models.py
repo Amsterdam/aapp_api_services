@@ -81,6 +81,12 @@ class Maintenance(models.Model):
     notification_center_at = models.DateTimeField(
         "Aankondiging in berichtencentrum op", blank=True, null=True
     )
+    notification_title = models.CharField(
+        "Titel berichtencentrum",
+        max_length=200,
+        blank=True,
+        default="Gepland onderhoud",
+    )
     notification_message = models.TextField(
         "Bericht in berichtencentrum", max_length=1000, blank=True
     )
@@ -106,7 +112,7 @@ class Maintenance(models.Model):
         default="Bekijk op Amsterdam.nl",
         help_text="Label voor de knop die naar de fallback URL verwijst.",
     )
-    deleted = models.BooleanField(
+    is_deleted = models.BooleanField(
         "Verwijderd",
         default=False,
         help_text="Geeft aan of dit onderhoudsrecord is verwijderd en/of onderhoud niet meer actief is.",
@@ -122,6 +128,10 @@ class Maintenance(models.Model):
         ):
             errors["notification_message"] = (
                 "Vul een bericht in als een aankondigingsdatum is ingesteld."
+            )
+        if self.notification_center_at and not (self.notification_title or "").strip():
+            errors["notification_title"] = (
+                "Vul een titel in als een aankondigingsdatum is ingesteld."
             )
         if self.module_notice_at and not (self.module_notice_text or "").strip():
             errors["module_notice_text"] = (
