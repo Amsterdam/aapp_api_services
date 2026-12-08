@@ -1,4 +1,5 @@
 import logging
+from collections import defaultdict
 
 from django.db.models import Prefetch, Q
 from django.utils import timezone
@@ -83,14 +84,14 @@ class ReleaseDetailView(generics.RetrieveUpdateAPIView):
             item.module_version.module_id
             for item in release.releasemodulestatus_set.all()
         ]
-        maintenance_by_module = {
-            maintenance.module_id: maintenance
-            for maintenance in Maintenance.objects.filter(
-                module_id__in=module_ids, is_deleted=False
-            )
+        maintenance_records = (
+            Maintenance.objects.filter(module_id__in=module_ids, is_deleted=False)
             .filter(Q(module_alert_at__lte=now) | Q(module_offline_at__lte=now))
             .order_by("module_id", "pk")
-        }
+        )
+        maintenance_by_module: dict[int, list[Maintenance]] = defaultdict(list)
+        for maintenance in maintenance_records:
+            maintenance_by_module[maintenance.module_id].append(maintenance)
         return maintenance_by_module
 
     @custom_extend_schema(

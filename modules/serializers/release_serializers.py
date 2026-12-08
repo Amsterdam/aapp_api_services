@@ -68,36 +68,47 @@ class ReleaseModuleSerializer(serializers.ModelSerializer):
         representation = super().to_representation(obj)
         representation["alerts"] = []
 
-        maintenance = self.context.get("maintenance_by_module", {}).get(
-            obj.module_version.module_id
+        maintenance_records = self.context.get("maintenance_by_module", {}).get(
+            obj.module_version.module_id, []
         )
         # only modify representation if maintenance exists and status is not inactive
-        if maintenance is None or representation["status"] == 0:
+        if not maintenance_records or representation["status"] == 0:
             return representation
 
         now = self.context["maintenance_now"]
 
-        if maintenance.module_alert_at and maintenance.module_alert_at <= now:
-            representation["alerts"].append(
-                {
-                    "type": maintenance.module_alert_type,
-                    "title": maintenance.module_alert_title,
-                    "body": maintenance.module_alert_body,
-                    "url": maintenance.module_alert_url,
-                    "urlLabel": maintenance.module_alert_url_label,
-                }
-            )
+        for maintenance in maintenance_records:
+            if maintenance.module_alert_at and maintenance.module_alert_at <= now:
+                representation["alerts"].append(
+                    {
+                        "type": maintenance.module_alert_type,
+                        "title": maintenance.module_alert_title,
+                        "body": maintenance.module_alert_body,
+                        "url": maintenance.module_alert_url,
+                        "urlLabel": maintenance.module_alert_url_label,
+                    }
+                )
 
-        if maintenance.module_offline_at and maintenance.module_offline_at <= now:
-            representation["status"] = 0
-            representation["moduleStatus"] = 0
+        offline_maintenance = next(
+            (
+                maintenance
+                for maintenance in maintenance_records
+                if maintenance.module_offline_at
+                and maintenance.module_offline_at <= now
+            ),
+            None,
+        )
+        if offline_maintenance is None:
+            return representation
 
+        representation["status"] = 0
+        representation["moduleStatus"] = 0
         for response_field, maintenance_field in (
             ("moduleAppReason", "app_reason"),
             ("moduleFallbackUrl", "fallback_url"),
             ("moduleButtonLabel", "button_label"),
         ):
-            value = getattr(maintenance, maintenance_field)
+            value = getattr(offline_maintenance, maintenance_field)
             if value:
                 representation[response_field] = value
         return representation

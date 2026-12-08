@@ -32,9 +32,16 @@ Maintenance information can describe three planned stages:
 
 For an active maintenance record (not is_deleted):
 - when the module_alert_at is in the past, alerts are added to the `/release/<version>` response
+- During the alert stage, the existing app reason, fallback URL, and button label remain unchanged. Maintenance overrides these values only once the module is offline.
 - when the module_offline_at is in the past, status, moduleStatus, app reason, fallback URL and button label are overwritten for the specific module in `/release/<version>` endpoint
 
 - Each stage date is optional. An notification date requires notification body and title, and a module-alert date requires alert title and body.
 - An offline date does not require a reason or fallback link.
 - Empty maintenance values retain the existing information. Already inactive modules and release entries are not overridden, and release-specific information is unchanged.
 - Overrides only affect release responses; stored module settings remain unchanged. Deactivated maintenance no longer affects the response.
+- Multiple maintenance records can apply to the same module.
+
+If there are multiple (for the example below 2) active maintenance records for the same module. The following behaviour is enforced:
+- If the module is not offline, but the two maintenance records both have a module alert date in the past: show both alerts.
+- If one of the active maintenance records has a offline date in the past, the module will be offline
+- If both of the active maintenance records have an offline date in the past, one is selected without additional prioritization.
