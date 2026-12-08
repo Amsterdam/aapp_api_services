@@ -458,7 +458,7 @@ class ParkingSessionReceiptView(BaseSSPView):
 
         response_payload = {
             "parking_time": response_data["duration"],
-            "remaining_time": response_data["calculated_time"],
+            "calculated_time": response_data["calculated_time"],
             "costs": {
                 "value": response_data["calculated_cost"] / 100,
                 "currency": "EUR",

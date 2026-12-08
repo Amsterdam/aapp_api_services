@@ -447,16 +447,23 @@ class WasteCollectionServiceTest(TestCase):
             [item["code"] for item in waste_types], ["Kerstbomen", "Rest", "GA"]
         )
 
+    def test_seasonal_kerstbomen_is_not_added_without_supported_waste_data(self):
+        with freezegun.freeze_time("2025-12-14"):
+            self.assertEqual(self.service.get_waste_types([], {}), [])
+            self.assertEqual(
+                self.service.get_waste_types([{"code": "Unsupported"}], {}), []
+            )
+
     def test_seasonal_kerstbomen_waste_type(self):
         expected = {
-            "label": "Kerstbomen",
+            "label": "Kerstboom",
             "code": "Kerstbomen",
-            "curb_rules": "28 december tot en met 17 januari",
-            "alert": "31 december en 1 januari geen kerstbomen plaatsen.",
-            "note": "<p><b>Waar moet u op letten:</b> Kerstboom schoon, zonder versiering, lampjes en pot.<br><br><b>Eerder of later inleveren:</b> Breng deze naar een recyclepunt.</p><p><b>Kunstkerstbomen:</b> Breng deze naar de kringloop, een recyclepunt of bij het grof afval.</p>",
-            "days_array": [],
-            "how": None,
-            "where": "",
+            "curb_rules": "",
+            "alert": "Zet op 31 december en 1 januari <b>geen</b> kerstbomen op straat",
+            "note": "<p><b>Wanneer:</b> 28 december tot en met 17 januari. <b>Niet</b> op 31 december en 1 januari</p><p><b>Eerder of later inleveren:</b> Breng uw boom naar een recyclepunt</p><p><b>Kunstkerstbomen:</b> Naar de kringloop, een recyclepunt of bij het grof afval</p>",
+            "days_array": None,
+            "how": "Zonder versiering, lampjes en pot",
+            "where": "Op een inleverplek voor kerstbomen",
             "button_text": None,
             "url": None,
             "frequency": None,
@@ -464,39 +471,54 @@ class WasteCollectionServiceTest(TestCase):
             "info_link": None,
             "service_map_id": 7,
         }
+        source_data = [{"code": "Rest"}]
 
         for day in ["2025-12-14", "2025-12-27", "2025-12-31", "2026-01-01"]:
             with freezegun.freeze_time(day):
-                waste_types = self.service.get_waste_types([], {})
+                waste_types = self.service.get_waste_types(source_data, {})
                 kerstbomen = next(
                     item for item in waste_types if item["code"] == "Kerstbomen"
                 )
                 expected_item = expected.copy()
                 if day in ["2025-12-31", "2026-01-01"]:
-                    expected_item["sublabel"] = "Inleveren tot 17 januari"
+                    expected_item["sublabel"] = "Inleveren tot en met 17 januari"
                 self.assertEqual(kerstbomen, expected_item)
 
         for day in ["2025-12-13", "2026-01-18"]:
             with freezegun.freeze_time(day):
-                self.assertEqual(self.service.get_waste_types([], {}), [])
+                self.assertEqual(
+                    [
+                        item["code"]
+                        for item in self.service.get_waste_types(source_data, {})
+                    ],
+                    ["Rest"],
+                )
 
     def test_seasonal_kerstbomen_alert_and_sublabel_boundaries(self):
+        source_data = [{"code": "Rest"}]
         for day in ["2025-12-28", "2025-12-31", "2026-01-01"]:
             with freezegun.freeze_time(day):
-                item = self.service.get_waste_types([], {})[0]
-                self.assertEqual(item.get("sublabel"), "Inleveren tot 17 januari")
+                item = self.service.get_waste_types(source_data, {})[0]
                 self.assertEqual(
-                    item["alert"], "31 december en 1 januari geen kerstbomen plaatsen."
+                    item.get("sublabel"), "Inleveren tot en met 17 januari"
+                )
+                self.assertEqual(
+                    item["alert"],
+                    "Zet op 31 december en 1 januari <b>geen</b> kerstbomen op straat",
                 )
 
         for day in ["2026-01-02", "2026-01-17"]:
             with freezegun.freeze_time(day):
-                item = self.service.get_waste_types([], {})[0]
+                item = self.service.get_waste_types(source_data, {})[0]
                 self.assertIsNone(item["alert"])
-                self.assertEqual(item.get("sublabel"), "Inleveren tot 17 januari")
+                self.assertEqual(
+                    item.get("sublabel"), "Inleveren tot en met 17 januari"
+                )
 
         with freezegun.freeze_time("2025-12-27"):
-            self.assertNotIn("sublabel", self.service.get_waste_types([], {})[0])
+            self.assertNotIn(
+                "sublabel", self.service.get_waste_types(source_data, {})[0]
+            )
 
     def test_sort_waste_types_by_order(self):
         waste_types = [

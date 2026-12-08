@@ -466,6 +466,7 @@ class TestParkingSessionReceiptView(BaseSSPTestCase):
         )
         self.assertEqual(response.status_code, 200)
         self.assertEqual(resp.call_count, 1)
+        self.assertIn("calculated_time", response.json())
 
     def test_successful_parking_machine(self):
         resp = respx.post(ParkingSessionReceiptView.ssp_endpoint).mock(

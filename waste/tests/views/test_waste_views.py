@@ -15,7 +15,7 @@ from waste.tests.mock_data import (
 
 class TestWasteCalendarView(ResponsesActivatedAPITestCase):
     @freeze_time("2025-12-14")
-    def test_seasonal_kerstbomen_in_guide_without_source_data(self):
+    def test_seasonal_kerstbomen_is_not_in_guide_without_source_data(self):
         responses.get(settings.WASTE_GUIDE_URL, json=no_result.MOCK_DATA)
 
         response = self.client.get(
@@ -27,27 +27,7 @@ class TestWasteCalendarView(ResponsesActivatedAPITestCase):
         self.assertEqual(response.status_code, 200)
         result = response.json()
         self.assertEqual(result["calendar"], [])
-        self.assertEqual(
-            result["waste_types"],
-            [
-                {
-                    "label": "Kerstbomen",
-                    "code": "Kerstbomen",
-                    "curb_rules": "28 december tot en met 17 januari",
-                    "alert": "31 december en 1 januari geen kerstbomen plaatsen.",
-                    "note": "<p><b>Waar moet u op letten:</b> Kerstboom schoon, zonder versiering, lampjes en pot.<br><br><b>Eerder of later inleveren:</b> Breng deze naar een recyclepunt.</p><p><b>Kunstkerstbomen:</b> Breng deze naar de kringloop, een recyclepunt of bij het grof afval.</p>",
-                    "days_array": [],
-                    "how": None,
-                    "where": "",
-                    "button_text": None,
-                    "url": None,
-                    "frequency": None,
-                    "next_date": None,
-                    "info_link": None,
-                    "service_map_id": 7,
-                }
-            ],
-        )
+        self.assertEqual(result["waste_types"], [])
 
     @freeze_time("2025-12-14")
     def test_seasonal_kerstbomen_is_first_in_guide_with_source_data(self):
