@@ -74,6 +74,25 @@ class ReleaseDetailView(generics.RetrieveUpdateAPIView):
             return [InternalAPIKeyAuthentication()]
         return []
 
+    def check_maintenance(self, release, now):
+        """
+        Check for active maintenance records related to the modules in the given release at the specified time.
+        A maintenance record is considered active if its notice or offline time is less than or equal to the specified time and it is not marked as deleted.
+        """
+        module_ids = [
+            item.module_version.module_id
+            for item in release.releasemodulestatus_set.all()
+        ]
+        maintenance_by_module = {
+            maintenance.module_id: maintenance
+            for maintenance in Maintenance.objects.filter(
+                module_id__in=module_ids, is_deleted=False
+            )
+            .filter(Q(module_notice_at__lte=now) | Q(module_offline_at__lte=now))
+            .order_by("module_id", "pk")
+        }
+        return maintenance_by_module
+
     @custom_extend_schema(
         success_response=AppReleaseSerializer,
         description=(
@@ -88,22 +107,7 @@ class ReleaseDetailView(generics.RetrieveUpdateAPIView):
     def get(self, request, *args, **kwargs):
         release = self.get_object()
         now = timezone.now()
-        module_ids = [
-            item.module_version.module_id
-            for item in release.releasemodulestatus_set.all()
-        ]
-        maintenance_by_module = {
-            maintenance.module_id: maintenance
-            for maintenance in Maintenance.objects.filter(
-                module_id__in=module_ids, deleted=False
-            )
-            .filter(
-                Q(notification_center_at__lte=now)
-                | Q(module_notice_at__lte=now)
-                | Q(module_offline_at__lte=now)
-            )
-            .order_by("module_id", "pk")
-        }
+        maintenance_by_module = self.check_maintenance(release, now)
         serializer = self.get_serializer(
             release,
             context={
