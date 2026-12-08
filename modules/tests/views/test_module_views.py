@@ -199,11 +199,11 @@ class TestReleaseDetailView(BasicAPITestCase):
                 inactive.status = 0
                 inactive.app_reason = "Already inactive"
                 inactive.save()
-                maintenance.deleted = True
+                maintenance.is_deleted = True
                 maintenance.save()
                 cache.clear()
                 baseline = self.client.get(url).data
-                maintenance.deleted = False
+                maintenance.is_deleted = False
                 maintenance.save()
                 cache.clear()
                 self.assertEqual(self.client.get(url).data, baseline)
