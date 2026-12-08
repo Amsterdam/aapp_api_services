@@ -21,8 +21,8 @@ class MaintenanceNotificationService(AbstractNotificationService):
             raise ValueError("Maintenance must have a notification date")
         self.upsert(
             notification=NotificationData(
-                title="Onderhoud",
-                message=maintenance.notification_message,
+                title=maintenance.notification_title,
+                message=maintenance.notification_body,
                 make_push=False,
             ),
             scheduled_for=maintenance.notification_center_at,

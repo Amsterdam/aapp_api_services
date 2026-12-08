@@ -63,8 +63,8 @@ class TestMaintenanceModel(TestCase):
             ("notification_center_at", timezone.now() + timedelta(days=1)),
             ("notification_center_at", past_date - timedelta(hours=1)),
             ("notification_center_at", None),
-            ("notification_message", "Changed announcement"),
-            ("notification_message", ""),
+            ("notification_body", "Changed announcement"),
+            ("notification_body", ""),
         ):
             with self.subTest(field=field, value=value):
                 maintenance.refresh_from_db()
@@ -94,6 +94,7 @@ class TestMaintenanceModel(TestCase):
             self.module.delete()
 
     def test_scheduled_messages_require_nonblank_text(self):
+        future_date = timezone.now() + timedelta(days=1)
         for date_field, text_field in (
             ("notification_center_at", "notification_body"),
             ("notification_center_at", "notification_title"),
@@ -104,8 +105,8 @@ class TestMaintenanceModel(TestCase):
                 with self.subTest(date_field=date_field, text=text):
                     values = {
                         **self.content,
-                        "notification_center_at": timezone.now(),
-                        "module_alert_at": timezone.now(),
+                        "notification_center_at": future_date,
+                        "module_alert_at": future_date,
                         text_field: text,
                     }
                     maintenance = baker.prepare(

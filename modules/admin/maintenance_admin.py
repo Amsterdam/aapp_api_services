@@ -52,7 +52,8 @@ class MaintenanceAdmin(admin.ModelAdmin):
                 previous is None
                 or previous.module_id != obj.module_id
                 or previous.notification_center_at != obj.notification_center_at
-                or previous.notification_message != obj.notification_message
+                or previous.notification_body != obj.notification_body
+                or previous.notification_title != obj.notification_title
             )
             not_scheduled = (
                 service.get_scheduled_notification(service._create_identifier(obj.pk))

@@ -32,10 +32,10 @@ class TestMaintenanceAdmin(TestCase):
             data={
                 "module": module.pk,
                 "button_label": "Bekijk op Amsterdam.nl",
-                "notification_center_at_0": "2026-12-01",
+                "notification_center_at_0": self.future_date.strftime("%Y-%m-%d"),
                 "notification_center_at_1": "13:37",
                 "module_alert_title": "Maintenance alert",
-                "module_alert_at_0": "2026-12-01",
+                "module_alert_at_0": self.future_date.strftime("%Y-%m-%d"),
                 "module_alert_at_1": "14:37",
             }
         )
@@ -94,12 +94,12 @@ class TestMaintenanceAdmin(TestCase):
             Maintenance,
             module=baker.make(Module, slug="city-pass"),
             notification_center_at=self.future_date,
-            notification_message="Onderhoud aangekondigd",
+            notification_body="Onderhoud aangekondigd",
         )
         self.save_maintenance(maintenance, change=False)
         scheduled = ScheduledNotification.objects.get()
-        self.assertEqual(scheduled.title, "Onderhoud")
-        self.assertEqual(scheduled.body, maintenance.notification_message)
+        self.assertEqual(scheduled.title, "Gepland onderhoud")
+        self.assertEqual(scheduled.body, maintenance.notification_body)
         self.assertEqual(scheduled.module_slug, "city-pass")
         self.assertEqual(scheduled.notification_type, "city-pass:maintenance")
         self.assertEqual(
@@ -111,12 +111,12 @@ class TestMaintenanceAdmin(TestCase):
         self.assertCountEqual(scheduled.devices.all(), devices)
 
         maintenance.notification_center_at += timedelta(days=1)
-        maintenance.notification_message = "Gewijzigd onderhoud"
+        maintenance.notification_body = "Gewijzigd onderhoud"
         self.save_maintenance(maintenance)
         scheduled.refresh_from_db()
         self.assertEqual(ScheduledNotification.objects.count(), 1)
         self.assertEqual(scheduled.scheduled_for, maintenance.notification_center_at)
-        self.assertEqual(scheduled.body, maintenance.notification_message)
+        self.assertEqual(scheduled.body, maintenance.notification_body)
         self.assertFalse(scheduled.make_push)
 
         maintenance.notification_center_at = None
@@ -127,7 +127,7 @@ class TestMaintenanceAdmin(TestCase):
         maintenance = baker.make(
             Maintenance,
             notification_center_at=self.future_date,
-            notification_message="Onderhoud",
+            notification_body="Onderhoud",
         )
         self.save_maintenance(maintenance)
         old_id = ScheduledNotification.objects.get().pk
@@ -143,7 +143,7 @@ class TestMaintenanceAdmin(TestCase):
         records = baker.make(
             Maintenance,
             notification_center_at=self.future_date,
-            notification_message="Onderhoud",
+            notification_body="Onderhoud",
             _quantity=3,
         )
         for maintenance in records:
@@ -158,7 +158,7 @@ class TestMaintenanceAdmin(TestCase):
         maintenance = baker.make(
             Maintenance,
             notification_center_at=self.future_date,
-            notification_message="Onderhoud",
+            notification_body="Onderhoud",
         )
         self.save_maintenance(maintenance)
         ScheduledNotification.objects.get().delete()
@@ -169,7 +169,7 @@ class TestMaintenanceAdmin(TestCase):
                     "module": maintenance.module_id,
                     "notification_center_at_0": self.future_date.strftime("%Y-%m-%d"),
                     "notification_center_at_1": self.future_date.strftime("%H:%M"),
-                    "notification_message": maintenance.notification_message,
+                    "notification_body": maintenance.notification_body,
                     "app_reason": "Gewijzigde reden",
                     "button_label": maintenance.button_label,
                 },
@@ -189,13 +189,13 @@ class TestMaintenanceAdmin(TestCase):
                     **form.data,
                     "notification_center_at_0": new_date.strftime("%Y-%m-%d"),
                     "notification_center_at_1": new_date.strftime("%H:%M"),
-                    "notification_message": "Gewijzigde aankondiging",
+                    "notification_body": "Gewijzigde aankondiging",
                 },
                 instance=maintenance,
             )
             self.assertFalse(form.is_valid())
             self.assertEqual(
-                set(form.errors), {"notification_center_at", "notification_message"}
+                set(form.errors), {"notification_center_at", "notification_body"}
             )
             self.assertFalse(ScheduledNotification.objects.exists())
 
