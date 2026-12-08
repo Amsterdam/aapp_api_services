@@ -24,28 +24,10 @@ The modules service provides the Amsterdam App with its module catalogue, releas
 
 ## Maintenance Announcements
 
-Maintenance information can describe three planned stages:
-- A notification-center announcement, typically about one week before maintenance.
-- An alert within the module, typically about two days before maintenance.
-- The module being offline during maintenance.
+Maintenance can have three optional stages: a notification-center announcement (typically one week ahead), an in-module alert (typically two days ahead), and the module going offline. Announcement dates must be in the future and require a title and body; alert dates also require a title and body. An offline date needs no reason or fallback link.
 
-- Setting a notification-center date schedules an announcement for all registered devices. No push notification is sent.
-- Changing a future announcement's date or message updates the scheduled notification. Clearing a future date or deleting the maintenance announcement cancels the scheduled notification, including when announcements are deleted in bulk.
-- Editing unrelated maintenance details leaves an existing notification and its recipients unchanged. If its schedule is missing, saving the maintenance creates it.
-- New or changed announcement dates must be in the future. Once a notification has been sent, the module, that date, and the notification message can no longer be changed or cleared. Other maintenance details can still be edited without sending the notification again.
-
-For an active maintenance record (not is_deleted):
-- when the module_alert_at is in the past, alerts are added to the `/release/<version>` response
-- During the alert stage, the existing app reason, fallback URL, and button label remain unchanged. Maintenance overrides these values only once the module is offline.
-- when the module_offline_at is in the past, status, moduleStatus, app reason, fallback URL and button label are overwritten for the specific module in `/release/<version>` endpoint
-
-- Each stage date is optional. An notification date requires notification body and title, and a module-alert date requires alert title and body.
-- An offline date does not require a reason or fallback link.
-- Empty maintenance values retain the existing information. Already inactive modules and release entries are not overridden, and release-specific information is unchanged.
-- Overrides only affect release responses; stored module settings remain unchanged. Deactivated maintenance no longer affects the response.
-- Multiple maintenance records can apply to the same module.
-
-If there are multiple (for the example below 2) active maintenance records for the same module. The following behaviour is enforced:
-- If the module is not offline, but the two maintenance records both have a module alert date in the past: show both alerts.
-- If one of the active maintenance records has a offline date in the past, the module will be offline
-- If both of the active maintenance records have an offline date in the past, one is selected without additional prioritization.
+- A notification-center date schedules an announcement for all registered devices, without a push notification. Changing its future date or message updates the scheduled notification; clearing the date or deleting the maintenance (including in bulk) cancels it. Unrelated edits preserve the notification and recipients; saving creates it if its schedule is missing.
+- After a notification is sent, its module, date, and message cannot be changed or cleared. Other maintenance details remain editable and do not resend it.
+- Active maintenance records affect only `/release/<version>` responses, not stored module settings; deleted records have no effect. Once an alert date has passed, its alert is included. Existing app reason, fallback URL, and button label remain until the module goes offline, when maintenance overrides status, `moduleStatus`, reason, fallback URL, and button label for that module.
+- Empty maintenance values retain existing information. Already-inactive modules and release entries are not overridden, and release-specific information remains unchanged.
+- Multiple active records may apply to one module: alerts from each record are shown while it is online; any record reaching its offline stage makes the module offline. If several records are offline, one is applied without further prioritization.
