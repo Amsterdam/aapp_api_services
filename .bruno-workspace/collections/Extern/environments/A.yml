@@ -1,4 +1,12 @@
 name: A
 variables:
+  - name: DrupalBaseUrl
+    value: https://www.amsterdam.nl/graphql
+  - name: DrupalBasicAuthUsername
+    value: amsterdam
   - secret: true
     name: MIJN_AMS_API_KEY
+  - secret: true
+    name: DrupalBasicAuthPassWord
+  - secret: true
+    name: EgisToken

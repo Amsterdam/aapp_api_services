@@ -1,43 +1,164 @@
-"""Fetch all project and article data from IPROX via its API
-See README.md for more info regarding the IPROX API
+"""
+Fetch all project and article data from DvO via its API
 """
 
 import asyncio
-from datetime import datetime
-from logging import getLogger
-from urllib.parse import urljoin
+import logging
+from collections.abc import Mapping
+from typing import Any
 
 from django.conf import settings
 
-from core.utils.async_utils import async_fetch
+from construction_work.etl.queries import news_articles, projects_with_details
+from core.utils.dvo_utils import DvOClient, DvOResponseError
 
-logger = getLogger(__name__)
+logger = logging.getLogger(__name__)
 
 
-def get_all_iprox_items(iprox_url):
-    """Get a list of items from the IPROX API asyncronously
-    The "modified" field is converted to a datetime object
+def get_all_drupal_projects_with_content() -> dict[str, Any]:
     """
-    logger.info("Collecting list of items")
-    result = asyncio.run(async_fetch([iprox_url]))[0]
-    if not result:
-        return None
+    Return raw construction-work projects and their related raw news articles.
 
-    for item in result:
-        date_string = item.get("modified", settings.EPOCH)
-        item["modified"] = datetime.strptime(date_string, settings.DATE_FORMAT_IPROX)
-    return result
+    Projects are fetched first so their news-view paragraph IDs can be used to
+    fetch article views concurrently.
+    """
+    return asyncio.run(_get_all_drupal_projects_with_content())
 
 
-def get_iprox_items_data(url, item_ids):
-    """Get all data for each item by ID."""
-    urls = [urljoin(url, str(item)) for item in item_ids]
-    logger.info(f"Starting async fetch for {len(urls)} items from IPROX")
-    upsert_item_data = asyncio.run(async_fetch(urls))
-    upsert_item_data = [
-        item for item in upsert_item_data if item
-    ]  # Take out None values
-    logger.info(
-        f"Finished async fetch. Successfully collected {len(upsert_item_data)} items"
-    )
-    return upsert_item_data
+async def _get_all_drupal_projects_with_content() -> dict[str, Any]:
+    async with DvOClient() as client:
+        projects = await client.execute_paginated_view_query(
+            projects_with_details.QUERY,
+            {"paragraphId": settings.DVO_CONSTRUCTION_WORK_PARAGRAPH_ID},
+        )
+
+        logger.info(f"Fetched {len(projects)} projects")
+
+        paragraph_ids_by_type = {}
+        for project in projects:
+            try:
+                project_paragraph_id_dicts = (
+                    extract_news_and_work_paragraph_id_from_project(project)
+                )
+            except DvOResponseError as e:
+                logger.error(f"Failed to extract paragraph IDs from project: {e}")
+                continue
+
+            for paragraph_id_dict in project_paragraph_id_dicts:
+                key = (paragraph_id_dict["paragraph_id"], paragraph_id_dict["type"])
+                paragraph_ids_by_type.setdefault(key, paragraph_id_dict)
+        paragraph_ids_dicts = list(paragraph_ids_by_type.values())
+
+        try:
+            news_articles_by_paragraph_id = await client.execute_paginated_view_queries(
+                news_articles.QUERY,
+                [
+                    {"paragraphId": paragraph_id_dict["paragraph_id"]}
+                    for paragraph_id_dict in paragraph_ids_dicts
+                    if paragraph_id_dict["type"] == "news"
+                ],
+            )
+        except DvOResponseError as e:
+            logger.error(f"Failed to fetch news articles: {e}")
+            news_articles_by_paragraph_id = {}
+        logger.info(
+            f"Fetched {sum(len(articles) for articles in news_articles_by_paragraph_id)} news articles for {len(news_articles_by_paragraph_id)} paragraph IDs"
+        )
+
+        try:
+            work_articles_by_paragraph_id = await client.execute_paginated_view_queries(
+                news_articles.QUERY,
+                [
+                    {"paragraphId": paragraph_id_dict["paragraph_id"]}
+                    for paragraph_id_dict in paragraph_ids_dicts
+                    if paragraph_id_dict["type"] == "work"
+                ],
+            )
+        except DvOResponseError as e:
+            logger.error(f"Failed to fetch work articles: {e}")
+            work_articles_by_paragraph_id = {}
+        logger.info(
+            f"Fetched {sum(len(articles) for articles in work_articles_by_paragraph_id)} work articles for {len(work_articles_by_paragraph_id)} paragraph IDs"
+        )
+
+    return {
+        "projects": projects,
+        "news_articles": dict(
+            zip(
+                [
+                    paragraph_id_dict["paragraph_id"]
+                    for paragraph_id_dict in paragraph_ids_dicts
+                    if paragraph_id_dict["type"] == "news"
+                ],
+                news_articles_by_paragraph_id,
+                strict=True,
+            )
+        ),
+        "work_articles": dict(
+            zip(
+                [
+                    paragraph_id_dict["paragraph_id"]
+                    for paragraph_id_dict in paragraph_ids_dicts
+                    if paragraph_id_dict["type"] == "work"
+                ],
+                work_articles_by_paragraph_id,
+                strict=True,
+            )
+        ),
+    }
+
+
+def extract_news_and_work_paragraph_id_from_project(
+    project: Mapping[str, Any],
+) -> list[dict[str, int | str]]:
+    """
+    Return paragraph IDs for all news and work views in a project.
+
+    Some project payloads include ``None`` placeholders in row content.
+    """
+    paragraph_ids = []
+    for grid in project.get("content", []) or []:
+        if not isinstance(grid, dict):
+            continue
+        for row in grid.get("rows", []) or []:
+            if not isinstance(row, dict):
+                continue
+            for block in row.get("content", []) or []:
+                if not isinstance(block, dict):
+                    continue
+
+                if block.get("__typename") != "ParagraphDdsViews":
+                    continue
+
+                if (
+                    block.get("contentIndication") == "news"
+                    and block.get("title") == "Nieuws"
+                ):
+                    paragraph_id = block.get("id")
+                    if isinstance(paragraph_id, int) and not isinstance(
+                        paragraph_id, bool
+                    ):
+                        paragraph_ids.append(
+                            {"paragraph_id": paragraph_id, "type": "news"}
+                        )
+                        continue
+                    raise DvOResponseError(
+                        "DvO news view paragraph did not contain an integer ID"
+                    )
+
+                if (
+                    block.get("contentIndication") == "work"
+                    and block.get("title") == "Werk aan de weg"
+                ):
+                    paragraph_id = block.get("id")
+                    if isinstance(paragraph_id, int) and not isinstance(
+                        paragraph_id, bool
+                    ):
+                        paragraph_ids.append(
+                            {"paragraph_id": paragraph_id, "type": "work"}
+                        )
+                        continue
+                    raise DvOResponseError(
+                        "DvO work view paragraph did not contain an integer ID"
+                    )
+    return paragraph_ids
