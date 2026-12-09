@@ -102,7 +102,7 @@ class WasteDataSerializer(serializers.Serializer):
 class WasteTypeSerializer(serializers.Serializer):
     label = serializers.CharField()
     code = serializers.ChoiceField(choices=[*WASTE_TYPES_CODES, "Kerstbomen"])
-    curb_rules = serializers.CharField(allow_null=True, default="")
+    curb_rules = serializers.CharField(allow_null=True, allow_blank=True, default="")
     alert = serializers.CharField(allow_null=True, default="")
     note = serializers.CharField(allow_null=True, default="")
     days_array = serializers.ListField(child=serializers.CharField(), allow_null=True)

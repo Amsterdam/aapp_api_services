@@ -72,6 +72,89 @@ class Module(models.Model):
             self.note = None
 
 
+class Maintenance(models.Model):
+    class Meta:
+        verbose_name = "Onderhoud"
+        verbose_name_plural = "Onderhoud"
+
+    module = models.ForeignKey(Module, on_delete=models.PROTECT)
+    notification_center_at = models.DateTimeField(
+        "Aankondiging in berichtencentrum op", blank=True, null=True
+    )
+    notification_title = models.CharField(
+        "Titel berichtencentrum",
+        max_length=200,
+        blank=True,
+        default="Gepland onderhoud",
+    )
+    notification_body = models.TextField(
+        "Bericht in berichtencentrum", max_length=1000, blank=True
+    )
+    module_alert_at = models.DateTimeField("Modulemelding op", blank=True, null=True)
+    module_alert_body = models.TextField("Tekst modulemelding", blank=True)
+    module_alert_title = models.CharField(
+        "Titel modulemelding", max_length=200, blank=True
+    )
+    module_alert_type = models.CharField(
+        "Type modulemelding",
+        choices=[("info", "info"), ("warning", "warning"), ("error", "error")],
+        max_length=10,
+        blank=True,
+    )
+    module_alert_url = models.URLField("URL modulemelding", max_length=500, blank=True)
+    module_alert_url_label = models.CharField(
+        "Label URL modulemelding", max_length=150, blank=True
+    )
+    module_offline_at = models.DateTimeField("Module offline op", blank=True, null=True)
+    fallback_url = models.URLField(
+        max_length=500,
+        blank=True,
+        null=True,
+        help_text="URL om als backup te gebruiken.",
+    )
+    app_reason = models.CharField(
+        "App reden",
+        max_length=500,
+        blank=True,
+        null=True,
+        help_text="Onderhouds bericht, zichtbaar op onderhoudspagina",
+    )
+    button_label = models.CharField(
+        "Knop label",
+        max_length=150,
+        default="Bekijk op Amsterdam.nl",
+        help_text="Label voor de knop die naar de fallback URL verwijst.",
+    )
+    is_deleted = models.BooleanField(
+        "Verwijderd",
+        default=False,
+        help_text="Geeft aan of dit onderhoudsrecord is verwijderd en/of onderhoud niet meer actief is.",
+    )
+
+    def clean(self):
+        super().clean()
+
+        errors = {}
+        if self.notification_center_at and not (self.notification_body or "").strip():
+            errors["notification_body"] = (
+                "Vul een bericht in als een aankondigingsdatum is ingesteld."
+            )
+        if self.notification_center_at and not (self.notification_title or "").strip():
+            errors["notification_title"] = (
+                "Vul een titel in als een aankondigingsdatum is ingesteld."
+            )
+        if self.module_alert_at and not (self.module_alert_body or "").strip():
+            errors["module_alert_body"] = (
+                "Vul een modulemelding in als een datum voor de modulemelding is ingesteld."
+            )
+        if self.module_alert_at and not (self.module_alert_title or "").strip():
+            errors["module_alert_title"] = (
+                "Vul een titel in als een datum voor de modulemelding is ingesteld."
+            )
+        if errors:
+            raise ValidationError(errors)
+
+
 class ModuleVersion(models.Model):
     """Module version definition"""
 
