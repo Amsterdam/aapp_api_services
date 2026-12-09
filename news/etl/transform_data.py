@@ -151,6 +151,7 @@ def get_liveblog_messages(blog_entries: list[dict]) -> list[dict]:
             decode_and_strip_outer_div(content.get("content"))
             for content in (entry.get("content") or [])
         )
+        body = make_source_urls_absolute(body)
 
         image_information = next(
             (

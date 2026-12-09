@@ -8,7 +8,7 @@ graphql:
   url: "{{DrupalBaseUrl}}"
   body:
     query: |-
-      query NewsAndBlogsWithContent($paragraphId: Int!, $page: Int!) {
+      query NewsBlogsWithContent($paragraphId: Int!, $page: Int!) {
         view(paragraphId: $paragraphId, page: $page) {
           name
          ... on View {
@@ -69,6 +69,8 @@ graphql:
                   ... on Image {
                     name
                     src
+                    alt
+                    description
                   }
                 }
               blogEntries {
@@ -77,6 +79,10 @@ graphql:
                 title
                 dateTime
                 content {
+                  ... on ParagraphDdsRichText {
+                    id
+                    content
+                  }
                   ... on ParagraphDdsMedia {
                     id
                     image {
@@ -92,12 +98,6 @@ graphql:
                         }
                       }
                     }
-
-                  }
-                  ... on ParagraphDdsRichText{
-                    content
-                    contentIndication
-                    id
                   }
                 }
               }

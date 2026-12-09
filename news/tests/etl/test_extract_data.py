@@ -29,3 +29,10 @@ class DvoNewsExtractionTestCase(SimpleTestCase):
         self.assertIn("$paragraphId: Int!", news_blogs_with_content.QUERY)
         self.assertIn("$page: Int!", news_blogs_with_content.QUERY)
         self.assertIn("page: $page", news_blogs_with_content.QUERY)
+
+    def test_blog_image_query_includes_alt_and_description(self):
+        blog_query = news_blogs_with_content.QUERY.split("... on Blog {", 1)[1]
+        blog_image_query = blog_query.split("blogEntries", 1)[0]
+
+        self.assertIn("alt", blog_image_query)
+        self.assertIn("description", blog_image_query)

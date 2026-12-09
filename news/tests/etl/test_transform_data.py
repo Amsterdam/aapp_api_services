@@ -240,7 +240,7 @@ class TransformDataTest(TestCase):
                 {
                     "title": "Derde liveblog bericht",
                     "creation_datetime": "2026-10-27T10:38:47",
-                    "body": "<p>First & second</p><p><strong>Third</strong></p>",
+                    "body": "<p>First &amp; second</p><p><strong>Third</strong></p>",
                     "image": {
                         "url": "https://dvo.example.test/sites/default/files/2026-09/some-image.png",
                         "alt": "Historische foto ...gracht",
@@ -248,4 +248,32 @@ class TransformDataTest(TestCase):
                     },
                 }
             ],
+        )
+
+    @override_settings(DVO_URL="https://dvo.example.test")
+    def test_get_liveblog_messages_makes_rich_text_image_urls_absolute(self):
+        entry = {
+            "title": "Liveblog update",
+            "dateTime": "2026-11-06T09:00:00Z",
+            "content": [
+                {
+                    "content": (
+                        '<div><picture><source srcset="/sites/default/files/small.jpg 1x, '
+                        '/sites/default/files/large.jpg 2x"><img '
+                        'src="/sites/default/files/image.jpg"></picture></div>'
+                    )
+                }
+            ],
+        }
+
+        message = get_liveblog_messages([entry])[0]
+
+        self.assertIn(
+            'srcset="https://dvo.example.test/sites/default/files/small.jpg 1x, '
+            'https://dvo.example.test/sites/default/files/large.jpg 2x"',
+            message["body"],
+        )
+        self.assertIn(
+            'src="https://dvo.example.test/sites/default/files/image.jpg"',
+            message["body"],
         )

@@ -60,6 +60,8 @@ query NewsBlogsWithContent($paragraphId: Int!, $page: Int!) {
             ... on Image {
               name
               src
+              alt
+              description
             }
           }
         blogEntries {
