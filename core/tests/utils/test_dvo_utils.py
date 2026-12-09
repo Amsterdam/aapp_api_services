@@ -113,20 +113,23 @@ class DvOClientTestCase(unittest.IsolatedAsyncioTestCase):
             aiohttp.encode_basic_auth("dvo-user", "dvo-password"),
         )
 
-    async def test_execute_query_returns_partial_data_and_logs_graphql_errors(self):
-        response_data = {"view": {"nodes": [{"id": 1}]}}
+    async def test_execute_query_raises_for_graphql_errors_and_logs_them(self):
         errors = [{"message": "A field could not be resolved"}]
 
         with aioresponses() as mocked:
-            mocked.post(API_URL, payload={"data": response_data, "errors": errors})
+            mocked.post(API_URL, payload={"data": {}, "errors": errors})
 
             async with self.client:
-                with self.assertLogs("core.utils.dvo_utils", level="WARNING") as logs:
-                    result = await self.client.execute_query(
-                        "query { view { nodes { id } } }"
-                    )
+                with self.assertLogs(
+                    "core.utils.dvo_utils",
+                    level="WARNING",
+                ) as logs:
+                    with self.assertRaises(DvOResponseError) as error:
+                        await self.client.execute_query(
+                            "query { view { nodes { id } } }"
+                        )
 
-        self.assertEqual(result, response_data)
+        self.assertIn("response contained errors", str(error.exception))
         self.assertIn("response contained errors", logs.output[0])
 
     async def test_execute_query_raises_for_http_errors(self):
