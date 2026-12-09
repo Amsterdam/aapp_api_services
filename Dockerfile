@@ -2,7 +2,7 @@
 # BUILDER STAGE
 ########################
 FROM python:3.14-alpine AS builder
-COPY --from=ghcr.io/astral-sh/uv:0.11.3 /uv /uvx /bin/
+COPY --from=ghcr.io/astral-sh/uv:0.11 /uv /uvx /bin/
 ENV PYTHONUNBUFFERED=1 \
     PIP_NO_CACHE_DIR=on \
     HOME=/tmp \
