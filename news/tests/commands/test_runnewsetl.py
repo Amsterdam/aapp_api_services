@@ -3,6 +3,7 @@ from unittest.mock import patch
 from django.core.management import call_command
 from django.test import SimpleTestCase
 
+from core.utils.dvo_utils import DvORequestError
 from news.management.commands import runnewsetl
 
 
@@ -33,3 +34,24 @@ class RunNewsETLTest(SimpleTestCase):
 
         extract.assert_called_once_with()
         transform.assert_called_once_with(extracted_nodes)
+
+    def test_run_news_etl_stops_when_extraction_fails(self):
+        request_error = DvORequestError("A later page failed")
+        with (
+            patch.object(
+                runnewsetl,
+                "get_all_drupal_news",
+                side_effect=request_error,
+            ) as extract,
+            patch.object(runnewsetl, "transform") as transform,
+            patch.object(runnewsetl.data_loader, "load") as load,
+            patch.object(runnewsetl, "garbage_collect_unseen_articles") as cleanup,
+            self.assertRaises(DvORequestError) as error,
+        ):
+            call_command("runnewsetl")
+
+        self.assertIs(error.exception, request_error)
+        extract.assert_called_once_with()
+        transform.assert_not_called()
+        load.assert_not_called()
+        cleanup.assert_not_called()

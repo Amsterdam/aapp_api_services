@@ -32,7 +32,7 @@ def load_data(transformed_data: dict):
     load_projects(project_data)
 
     article_data = transformed_data.get("articles", [])
-    load_articles(article_data)
+    return load_articles(article_data)
 
 
 def load_projects(project_data: list):
@@ -199,10 +199,28 @@ def get_sections(data, project):
     return sections, section_urls
 
 
-def load_articles(article_data: list):
+def load_articles(article_data: list) -> list[int]:
     articles, article_project_mapping = [], {}
-    project_dict = {project.drupal_id: project for project in Project.objects.all()}
+    valid_article_data = []
     for item in article_data:
+        missing_dates = [
+            field
+            for field in ("creation_date", "publication_date")
+            if item.get(field) is None
+        ]
+        if missing_dates:
+            logger.warning(
+                f"Skipping article {item.get('id')} because required date fields "
+                f"are missing: {', '.join(missing_dates)}"
+            )
+            continue
+        valid_article_data.append(item)
+
+    if article_data and not valid_article_data:
+        return []
+
+    project_dict = {project.drupal_id: project for project in Project.objects.all()}
+    for item in valid_article_data:
         project_ids = list(item.pop("projectIds"))
         article_object = get_article_object(item)
         articles.append(article_object)
@@ -252,7 +270,7 @@ def load_articles(article_data: list):
 
     articles_dict = {article.drupal_id: article for article in articles_saved}
     images, image_sources = [], []
-    for data in article_data:
+    for data in valid_article_data:
         article = articles_dict.get(data.get("id"))
         new_images, new_image_sources = store_image(
             data,
@@ -267,6 +285,8 @@ def load_articles(article_data: list):
         ArticleImage.objects.all().delete()
         ArticleImage.objects.bulk_create(images)
         ArticleImageSource.objects.bulk_create(image_sources)
+
+    return [item.get("id") for item in valid_article_data]
 
 
 def get_article_object(data):

@@ -39,7 +39,9 @@ class ExtractTransformLoadTestCase(SimpleTestCase):
             mock.patch.object(
                 update_data, "transform_data", return_value=transformed
             ) as transform,
-            mock.patch.object(update_data, "load_data") as load,
+            mock.patch.object(
+                update_data, "load_data", return_value=[201, 202]
+            ) as load,
             self.assertLogs(
                 "construction_work.etl.update_data", level="WARNING"
             ) as logs,
@@ -86,7 +88,9 @@ class ExtractTransformLoadTestCase(SimpleTestCase):
             mock.patch.object(
                 update_data, "transform_data", return_value=transformed
             ) as transform,
-            mock.patch.object(update_data, "load_data") as load,
+            mock.patch.object(
+                update_data, "load_data", return_value=[201, 202, 203, 204]
+            ) as load,
             self.assertLogs("construction_work.etl.update_data", level="INFO") as logs,
         ):
             result = update_data.extract_transform_load()
@@ -98,6 +102,27 @@ class ExtractTransformLoadTestCase(SimpleTestCase):
         self.assertTrue(
             any("Loaded data into Construction-Work" in line for line in logs.output)
         )
+
+    def test_extract_transform_load_returns_only_loaded_article_ids(self):
+        extracted = {
+            "projects": [{"id": 101}],
+            "news_articles": {501: [{"id": 201}, {"id": 202}]},
+            "work_articles": {},
+        }
+        transformed = {"projects": [{"id": 101}], "articles": []}
+
+        with (
+            mock.patch.object(
+                update_data,
+                "get_all_drupal_projects_with_content",
+                return_value=extracted,
+            ),
+            mock.patch.object(update_data, "transform_data", return_value=transformed),
+            mock.patch.object(update_data, "load_data", return_value=[202]),
+        ):
+            result = update_data.extract_transform_load()
+
+        self.assertEqual(result, ([101], [202]))
 
 
 class GarbageCollectorTestCase(TestCase):

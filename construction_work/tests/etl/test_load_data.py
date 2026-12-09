@@ -709,6 +709,48 @@ class LoadDataTestCase(TestCase):
         article = Article.objects.get(drupal_id=200)
         self.assertEqual(article.projects.count(), 0)
 
+    def test_articles_with_missing_required_dates_are_skipped(self):
+        article_data = [
+            {
+                "id": 201,
+                "title": "Article without required dates",
+                "intro": "Intro",
+                "body": "Body",
+                "type": "news",
+                "url": "http://example.com/article/201",
+                "creation_date": None,
+                "modification_date": timezone.now(),
+                "publication_date": None,
+                "expiration_date": None,
+                "projectIds": [],
+            },
+            {
+                "id": 202,
+                "title": "Article with required dates",
+                "intro": "Intro",
+                "body": "Body",
+                "type": "news",
+                "url": "http://example.com/article/202",
+                "creation_date": timezone.now(),
+                "modification_date": timezone.now(),
+                "publication_date": timezone.now(),
+                "expiration_date": None,
+                "projectIds": [],
+            },
+        ]
+
+        with self.assertLogs(
+            "construction_work.etl.load_data", level="WARNING"
+        ) as logs:
+            found_article_ids = load_articles(article_data)
+
+        self.assertIn("Skipping article 201", logs.output[0])
+        self.assertEqual(found_article_ids, [202])
+        self.assertEqual(
+            list(Article.objects.values_list("drupal_id", flat=True)),
+            [202],
+        )
+
     def test_get_article_object(self):
         """Test that get_article_object creates an Article instance with correct attributes."""
         data = {

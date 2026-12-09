@@ -61,7 +61,7 @@ def extract_transform_load():
     )
 
     ### LOAD
-    load_data(transformed_data)
+    found_article_ids = load_data(transformed_data)
     logger.info("Loaded data into Construction-Work")
 
     return found_project_ids, found_article_ids
