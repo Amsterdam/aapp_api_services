@@ -257,7 +257,9 @@ class DvOClient:
 
         errors = payload.get("errors")
         if errors:
-            logger.warning(f"DvO GraphQL response contained errors: {errors}")
+            message = f"DvO GraphQL response contained errors: {errors}"
+            logger.warning(message)
+            raise DvOResponseError(message)
 
         data = payload.get("data")
         if not isinstance(data, dict):
