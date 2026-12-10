@@ -35,13 +35,37 @@ class MaintenanceAdmin(admin.ModelAdmin):
         "is_deleted",
     ]
 
-    def get_readonly_fields(self, request, obj=None):
+    def get_readonly_fields(self, request, obj: Maintenance | None = None):
+        """
+        Return a list of readonly fields for the given object.
+        If the object is deleted, all fields are readonly.
+        If the object has a module assigned, the module field is readonly.
+        If the notification is due within a minute or has passed, related fields are readonly.
+        """
         readonly_fields = list(super().get_readonly_fields(request, obj))
-        if (
-            obj
-            and obj.notification_center_at
-            and obj.notification_center_at <= timezone.now()
-        ):
+        if obj and obj.is_deleted:
+            readonly_fields.extend(
+                (
+                    "module",
+                    "notification_center_at",
+                    "notification_title",
+                    "notification_body",
+                    "module_alert_at",
+                    "module_alert_body",
+                    "module_alert_title",
+                    "module_alert_type",
+                    "module_alert_url",
+                    "module_alert_url_label",
+                    "module_offline_at",
+                    "fallback_url",
+                    "app_reason",
+                    "button_label",
+                    "is_deleted",
+                )
+            )
+        if obj and obj.module_id:
+            readonly_fields.append("module")
+        if obj and self._notification_is_locked(obj):
             readonly_fields.extend(
                 (
                     "module",
@@ -54,12 +78,17 @@ class MaintenanceAdmin(admin.ModelAdmin):
 
     def save_model(self, request, obj, form, change):
         previous = None
+        notification_locked = False
         if change:
             previous = Maintenance.objects.select_related("module").get(pk=obj.pk)
-            if previous.module_id != obj.module_id:
-                MaintenanceNotificationService(
-                    previous.module.slug
-                ).delete_maintenance_notification(previous)
+            # The module is immutable after creation, including outside the admin form.
+            obj.module_id = previous.module_id
+            notification_locked = self._notification_is_locked(previous)
+            if notification_locked:
+                obj.notification_center_at = previous.notification_center_at
+                obj.notification_title = previous.notification_title
+                obj.notification_body = previous.notification_body
+
         super().save_model(request, obj, form, change)
         service = MaintenanceNotificationService(obj.module.slug)
         if obj.is_deleted or obj.notification_center_at is None:
@@ -76,8 +105,16 @@ class MaintenanceAdmin(admin.ModelAdmin):
                 service.get_scheduled_notification(service._create_identifier(obj.pk))
                 is None
             )
-            if notification_changed or not_scheduled:
+            if not notification_locked and (notification_changed or not_scheduled):
                 service.send(obj)
+
+    @staticmethod
+    def _notification_is_locked(maintenance: Maintenance) -> bool:
+        return bool(
+            maintenance.notification_center_at
+            and maintenance.notification_center_at
+            <= timezone.now() + timezone.timedelta(minutes=1)
+        )
 
     def delete_model(self, request, obj):
         MaintenanceNotificationService(obj.module.slug).delete_maintenance_notification(
