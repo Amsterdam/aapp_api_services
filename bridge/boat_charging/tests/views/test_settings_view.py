@@ -24,8 +24,7 @@ class TestSettingsView(BoatChargingTestCase):
             response.json(),
             {
                 "pre_authorization_amount": 45.0,
-                "session_cleanup_enabled": False,
-                "session_expiry_hours": 24,
+                "session_expiry_hours": 20,
                 "session_expiry_warning_hours": 2,
                 "standard_fine": 1,
                 "vat_fraction": 1.21,
@@ -46,8 +45,7 @@ class TestSettingsView(BoatChargingTestCase):
             response.json(),
             {
                 "pre_authorization_amount": 45.0,
-                "session_cleanup_enabled": False,
-                "session_expiry_hours": 24,
+                "session_expiry_hours": 20,
                 "session_expiry_warning_hours": 2,
                 "standard_fine": 1,
                 "vat_fraction": 1.21,
@@ -68,8 +66,7 @@ class TestSettingsView(BoatChargingTestCase):
             response.json(),
             {
                 "pre_authorization_amount": 45.0,
-                "session_cleanup_enabled": True,
-                "session_expiry_hours": 24,
+                "session_expiry_hours": 20,
                 "session_expiry_warning_hours": None,
                 "standard_fine": None,
                 "vat_fraction": None,

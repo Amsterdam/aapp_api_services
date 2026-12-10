@@ -47,6 +47,7 @@ class BaseView(GenericAPIView):
             "Content-Type": "application/json",
             "User-Agent": "Mozilla/5.0",  # necessary to get through WAF
             # "X-Auth-Token": settings.API_KEY,
+            "Accept-Language": "nl",
         }
         access_token = self.request.headers.get("Access-Token")
         if access_token:
