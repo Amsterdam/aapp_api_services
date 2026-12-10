@@ -24,10 +24,12 @@ The modules service provides the Amsterdam App with its module catalogue, releas
 
 ## Maintenance Announcements
 
-Maintenance can have three optional stages: a notification-center announcement (typically one week ahead), an in-module alert (typically two days ahead), and the module going offline. Announcement dates must be in the future and require a title and body; alert dates also require a title and body. An offline date needs no reason or fallback link.
+Maintenance can have three optional stages: a notification-center notification (typically one week ahead), an in-module alert (typically two days ahead), and the module going offline. All announcement dates should be in the future. Notification date requires a title and body; alert date also requires a title and body. An offline date needs no reason or fallback link.
 
-- A notification-center date schedules an announcement for all registered devices, without a push notification. Changing its future date or message updates the scheduled notification; clearing the date or deleting the maintenance (including in bulk) cancels it. Unrelated edits preserve the notification and recipients; saving creates it if its schedule is missing.
-- From the scheduled announcement time onward, the admin locks the notification's module, date, title, and message. Other maintenance details remain editable and do not resend it.
+- A notification-center date schedules an notification for all registered devices, without a push notification. Before the notification is locked, changing its date or message updates the scheduled notification, and clearing the date cancels it. Unrelated edits preserve the notification and recipients; saving creates a missing schedule only before the notification is locked. Deleting the maintenance (including in bulk) cancels its schedule.
+- The module cannot be changed after a maintenance record is created. 
+- From one minute before the scheduled notification time onward, the admin locks the notification's date, title, and message. Other maintenance details remain editable and do not resend it.
+- A newly added or unlocked notificiation is still scheduled if its send time passes during saving, so it can be processed when due rather than silently skipped.
 - Active maintenance records affect only `/release/<version>` responses, not stored module settings; deleted records have no effect. Once an alert date has passed, its alert is included. Existing app reason, fallback URL, and button label remain until the module goes offline, when maintenance overrides status, `moduleStatus`, reason, fallback URL, and button label for that module.
 - Empty maintenance values retain existing information. Already-inactive modules and release entries are not overridden, and release-specific information remains unchanged.
 - Multiple active records may apply to one module: alerts from each record are shown while it is online; any record reaching its offline stage makes the module offline. If several records are offline, one is applied without further prioritization.
