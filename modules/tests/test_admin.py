@@ -1,23 +1,30 @@
 from datetime import timedelta
+from unittest.mock import patch
 
 from django.contrib import admin
 from django.contrib.admin.widgets import BaseAdminDateWidget
 from django.contrib.auth.models import User
 from django.test import RequestFactory, TestCase
 from django.utils import timezone
+from freezegun import freeze_time
 from model_bakery import baker
 
 from modules.admin.notification_admin import NotificationAdmin
 from modules.models import Maintenance, Module, Notification
 from modules.services.notification import NotificationService
-from notification.models.notification_models import ScheduledNotification
+from notification.models.notification_models import Device, ScheduledNotification
 
 
 class TestMaintenanceAdmin(TestCase):
+    databases = {"default", "notification"}
+
     def setUp(self):
         self.user = baker.make(User, is_staff=True, is_superuser=True)
         self.request = RequestFactory().get("/admin/modules/maintenance/add/")
         self.request.user = self.user
+        self.future_date = timezone.localtime(
+            timezone.now() + timedelta(days=2)
+        ).replace(second=0, microsecond=0)
 
     def test_scheduled_messages_show_errors_on_missing_body_fields(self):
         module = baker.make(Module)
@@ -26,10 +33,10 @@ class TestMaintenanceAdmin(TestCase):
             data={
                 "module": module.pk,
                 "button_label": "Bekijk op Amsterdam.nl",
-                "notification_center_at_0": "2026-12-01",
+                "notification_center_at_0": self.future_date.strftime("%Y-%m-%d"),
                 "notification_center_at_1": "13:37",
                 "module_alert_title": "Maintenance alert",
-                "module_alert_at_0": "2026-12-01",
+                "module_alert_at_0": self.future_date.strftime("%Y-%m-%d"),
                 "module_alert_at_1": "14:37",
             }
         )
@@ -56,8 +63,8 @@ class TestMaintenanceAdmin(TestCase):
             "module_alert_at",
             "module_offline_at",
         ):
-            data[f"{field}_0"] = "2026-12-01"
-            data[f"{field}_1"] = "13:37"
+            data[f"{field}_0"] = self.future_date.strftime("%Y-%m-%d")
+            data[f"{field}_1"] = self.future_date.strftime("%H:%M")
         form = admin_instance.get_form(self.request)(data=data)
         self.assertTrue(form.is_valid(), form.errors)
         maintenance = form.save(commit=False)
@@ -76,6 +83,193 @@ class TestMaintenanceAdmin(TestCase):
         maintenance.refresh_from_db()
         self.assertEqual(maintenance.module_alert_body, "Updated alert")
         self.assertEqual(Module.objects.values().get(pk=module.pk), original)
+
+    def save_maintenance(self, maintenance, change=True):
+        admin_instance = admin.site.get_model_admin(Maintenance)
+        maintenance.full_clean()
+        admin_instance.save_model(self.request, maintenance, None, change=change)
+
+    def test_schedule_update_and_clear_notification(self):
+        devices = baker.make(Device, _quantity=2)
+        maintenance = baker.prepare(
+            Maintenance,
+            module=baker.make(Module, slug="city-pass"),
+            notification_center_at=self.future_date,
+            notification_body="Onderhoud aangekondigd",
+        )
+        self.save_maintenance(maintenance, change=False)
+        scheduled = ScheduledNotification.objects.get()
+        self.assertEqual(scheduled.title, "Gepland onderhoud")
+        self.assertEqual(scheduled.body, maintenance.notification_body)
+        self.assertEqual(scheduled.module_slug, "city-pass")
+        self.assertEqual(scheduled.notification_type, "city-pass:maintenance")
+        self.assertEqual(
+            scheduled.context,
+            {"type": "city-pass:maintenance", "module_slug": "city-pass"},
+        )
+        self.assertFalse(scheduled.make_push)
+        self.assertTrue(scheduled.is_ready)
+        self.assertCountEqual(scheduled.devices.all(), devices)
+
+        maintenance.notification_center_at += timedelta(days=1)
+        maintenance.notification_body = "Gewijzigd onderhoud"
+        self.save_maintenance(maintenance)
+        scheduled.refresh_from_db()
+        self.assertEqual(ScheduledNotification.objects.count(), 1)
+        self.assertEqual(scheduled.scheduled_for, maintenance.notification_center_at)
+        self.assertEqual(scheduled.body, maintenance.notification_body)
+        self.assertFalse(scheduled.make_push)
+
+        maintenance.notification_center_at = None
+        self.save_maintenance(maintenance)
+        self.assertFalse(ScheduledNotification.objects.exists())
+
+    def test_module_cannot_be_changed_after_creation(self):
+        maintenance = baker.make(
+            Maintenance,
+            notification_center_at=self.future_date,
+            notification_body="Onderhoud",
+        )
+        self.save_maintenance(maintenance)
+        scheduled = ScheduledNotification.objects.get()
+        original_module_id = maintenance.module_id
+        maintenance.module = baker.make(Module, slug="parking")
+        self.save_maintenance(maintenance)
+        maintenance.refresh_from_db()
+        scheduled.refresh_from_db()
+        self.assertEqual(maintenance.module_id, original_module_id)
+        self.assertEqual(scheduled.module_slug, maintenance.module.slug)
+        self.assertEqual(scheduled.context["module_slug"], maintenance.module.slug)
+
+    def test_schedule_is_saved_when_deadline_passes_during_save(self):
+        """
+        Validate one second before the deadline, then advance the clock by two
+        seconds during the base admin save. For both creation and an unlocked
+        edit, assert that a ready schedule exists at the newly requested time:
+        creation must not skip scheduling, and editing must not keep the old time.
+        """
+        admin_instance = admin.site.get_model_admin(Maintenance)
+        original_save_model = admin.ModelAdmin.save_model
+        for change in (False, True):
+            with self.subTest(change=change):
+                maintenance = baker.prepare(
+                    Maintenance,
+                    module=baker.make(Module),
+                    notification_center_at=self.future_date + timedelta(days=1),
+                    notification_body="Onderhoud",
+                )
+                if change:
+                    self.save_maintenance(maintenance, change=False)
+                maintenance.notification_center_at = self.future_date
+
+                with freeze_time(self.future_date - timedelta(seconds=1)) as clock:
+                    maintenance.full_clean()
+
+                    def save_after_deadline(*args):
+                        clock.tick(timedelta(seconds=2))
+                        original_save_model(*args)
+
+                    with patch.object(
+                        admin.ModelAdmin,
+                        "save_model",
+                        autospec=True,
+                        side_effect=save_after_deadline,
+                    ):
+                        admin_instance.save_model(
+                            self.request, maintenance, None, change=change
+                        )
+
+                scheduled = ScheduledNotification.objects.get(
+                    identifier=f"{maintenance.module.slug}_maintenance_{maintenance.pk}"
+                )
+                self.assertEqual(scheduled.scheduled_for, self.future_date)
+                self.assertEqual(scheduled.body, "Onderhoud")
+                self.assertTrue(scheduled.is_ready)
+
+    def test_missing_schedule_is_not_recreated_within_lock_window(self):
+        """
+        Remove an existing schedule, then save an unrelated change thirty seconds
+        before delivery, inside the one-minute lock window. Assert that the change
+        persists but the missing schedule is not recreated, since its absence
+        alone cannot establish whether the announcement was already processed.
+        """
+        maintenance = baker.make(
+            Maintenance,
+            notification_center_at=self.future_date,
+            notification_body="Onderhoud",
+        )
+        self.save_maintenance(maintenance)
+        ScheduledNotification.objects.get().delete()
+
+        with freeze_time(self.future_date - timedelta(seconds=30)):
+            maintenance.app_reason = "Updated reason"
+            self.save_maintenance(maintenance)
+
+        maintenance.refresh_from_db()
+        self.assertEqual(maintenance.app_reason, "Updated reason")
+        self.assertFalse(ScheduledNotification.objects.exists())
+
+    def test_delete_single_and_bulk_remove_schedules(self):
+        admin_instance = admin.site.get_model_admin(Maintenance)
+        records = baker.make(
+            Maintenance,
+            notification_center_at=self.future_date,
+            notification_body="Onderhoud",
+            _quantity=3,
+        )
+        for maintenance in records:
+            self.save_maintenance(maintenance)
+        admin_instance.delete_model(self.request, records[0])
+        self.assertEqual(ScheduledNotification.objects.count(), 2)
+        admin_instance.delete_queryset(self.request, Maintenance.objects.all())
+        self.assertFalse(ScheduledNotification.objects.exists())
+        self.assertFalse(Maintenance.objects.exists())
+
+    def test_edit_after_delivery_preserves_notification_and_does_not_reschedule(self):
+        maintenance = baker.make(
+            Maintenance,
+            notification_center_at=self.future_date,
+            notification_body="Onderhoud",
+        )
+        self.save_maintenance(maintenance)
+        ScheduledNotification.objects.get().delete()
+        original_module_id = maintenance.module_id
+        with freeze_time(self.future_date + timedelta(seconds=30)):
+            readonly = admin.site.get_model_admin(Maintenance).get_readonly_fields(
+                self.request, maintenance
+            )
+            self.assertIn("notification_center_at", readonly)
+            self.assertIn("notification_title", readonly)
+            self.assertIn("notification_body", readonly)
+            self.assertNotIn("app_reason", readonly)
+            maintenance.module = baker.make(Module, slug="parking")
+            maintenance.notification_center_at += timedelta(days=2)
+            maintenance.notification_title = "Gewijzigde titel"
+            maintenance.notification_body = "Gewijzigde aankondiging"
+            maintenance.app_reason = "Gewijzigde reden"
+            self.save_maintenance(maintenance)
+            maintenance.refresh_from_db()
+            self.assertEqual(maintenance.app_reason, "Gewijzigde reden")
+            self.assertEqual(maintenance.module_id, original_module_id)
+            self.assertEqual(maintenance.notification_center_at, self.future_date)
+            self.assertEqual(maintenance.notification_title, "Gepland onderhoud")
+            self.assertEqual(maintenance.notification_body, "Onderhoud")
+            self.assertFalse(ScheduledNotification.objects.exists())
+
+    def test_notification_fields_lock_one_minute_before_delivery(self):
+        maintenance = baker.make(
+            Maintenance,
+            notification_center_at=self.future_date,
+            notification_body="Onderhoud",
+        )
+        admin_instance = admin.site.get_model_admin(Maintenance)
+        with freeze_time(self.future_date - timedelta(seconds=30)):
+            readonly = admin_instance.get_readonly_fields(self.request, maintenance)
+
+        self.assertIn("notification_center_at", readonly)
+        self.assertIn("notification_title", readonly)
+        self.assertIn("notification_body", readonly)
+        self.assertNotIn("app_reason", readonly)
 
 
 class TestNotificationAdmin(TestCase):
