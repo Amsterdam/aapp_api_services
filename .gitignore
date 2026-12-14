@@ -43,3 +43,6 @@ media/
 
 # docker-compose override files
 docker-compose.override.yml
+
+# AI implementation plans
+.agents/plans/
