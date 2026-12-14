@@ -1,7 +1,9 @@
 from urllib.parse import urlencode
 
 from django import forms
+from django.conf import settings
 from django.contrib import admin, messages
+from django.db.models import Q
 from django.forms.widgets import SplitDateTimeWidget
 from django.http import HttpResponseRedirect
 from django.template.response import TemplateResponse
@@ -115,53 +117,72 @@ class NotificationAdmin(AuthenticationGroupModelAdmin):
         )
         state = request.session.get(self.ROUTE_UPDATE_SESSION_KEY)
 
-        if force_restart or not state:
+        if force_restart or not state or state.get("version") != 2:
             waste_device_service = WasteDeviceService()
-            total_rows = waste_device_service.get_total_rows()
+            rows = waste_device_service.get_rows_queryset()
+            total_devices = rows.count()
+            total_addresses = (
+                rows.exclude(bag_nummeraanduiding_id__isnull=True)
+                .exclude(bag_nummeraanduiding_id="")
+                .order_by()
+                .values("bag_nummeraanduiding_id")
+                .distinct()
+                .count()
+            )
+            missing_addresses = rows.filter(
+                Q(bag_nummeraanduiding_id__isnull=True) | Q(bag_nummeraanduiding_id="")
+            ).count()
             state = {
-                "total": total_rows,
-                "processed": 0,
+                "version": 2,
+                "total_addresses": total_addresses,
+                "attempted_addresses": 0,
+                "total_devices": total_devices,
                 "updated": 0,
-                "skipped": 0,
+                "skipped": missing_addresses,
                 "failed": 0,
-                "last_pk": "",
-                "completed": total_rows == 0,
+                "last_bag_id": "",
+                "completed": total_addresses == 0,
             }
 
-            if total_rows == 0:
+            if total_addresses == 0:
                 self.message_user(
                     request,
-                    "Geen waste device records gevonden.",
+                    "Geen waste-adressen gevonden om te verwerken.",
                     level=messages.INFO,
                 )
 
         if not state["completed"]:
             batch_result = self.notification_service.process_batch(
-                batch_size=5,
-                last_pk=state["last_pk"],
+                batch_size=settings.WASTE_GUIDE_ADDRESS_BATCH_SIZE,
+                last_bag_id=state["last_bag_id"],
             )
-            state["processed"] += batch_result["processed"]
+            state["attempted_addresses"] += batch_result["attempted_addresses"]
             state["updated"] += batch_result["updated"]
             state["skipped"] += batch_result["skipped"]
             state["failed"] += batch_result["failed"]
-            state["last_pk"] = batch_result["last_pk"]
+            state["last_bag_id"] = batch_result["last_bag_id"]
 
-            if not batch_result["has_more"] or state["processed"] >= state["total"]:
+            if not batch_result["has_more"]:
                 state["completed"] = True
+                status = (
+                    "Routename update voltooid met fouten."
+                    if state["failed"]
+                    else "Routename update voltooid."
+                )
                 self.message_user(
                     request,
                     (
-                        "Routename update voltooid. "
-                        f"{state['updated']} van {state['total']} records bijgewerkt "
+                        f"{status} "
+                        f"{state['updated']} van {state['total_devices']} records bijgewerkt "
                         f"({state['skipped']} overgeslagen, {state['failed']} gefaald)."
                     ),
-                    level=messages.INFO,
+                    level=messages.ERROR if state["failed"] else messages.INFO,
                 )
 
         request.session[self.ROUTE_UPDATE_SESSION_KEY] = state
 
-        total = state["total"]
-        processed = state["processed"]
+        total = state["total_addresses"]
+        processed = state["attempted_addresses"]
         progress_percentage = 100 if total == 0 else int((processed / total) * 100)
 
         context = {
@@ -169,6 +190,7 @@ class NotificationAdmin(AuthenticationGroupModelAdmin):
             "opts": self.model._meta,
             "total": total,
             "processed": processed,
+            "total_devices": state["total_devices"],
             "updated": state["updated"],
             "skipped": state["skipped"],
             "failed": state["failed"],

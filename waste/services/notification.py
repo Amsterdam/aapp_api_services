@@ -15,6 +15,7 @@ from core.services.waste_device import (
     WasteDeviceService,
 )
 from waste.models import ManualNotification
+from waste.services.notification_address_loader import load_waste_addresses
 from waste.services.waste_collection import WasteCollectionService
 
 logger = logging.getLogger(__name__)
@@ -104,42 +105,72 @@ class ManualNotificationService(AbstractNotificationService):
         )
         return list(set(bag_ids))
 
-    def process_batch(self, batch_size: int = 50, last_pk: str = "") -> dict:
-        queryset = self.waste_device_service.get_rows_queryset().order_by("pk")
-        if last_pk:
-            queryset = queryset.filter(pk__gt=last_pk)
+    def process_batch(self, batch_size: int = 100, last_bag_id: str = "") -> dict:
+        queryset = self.waste_device_service.get_rows_queryset()
+        queryset = queryset.exclude(bag_nummeraanduiding_id__isnull=True).exclude(
+            bag_nummeraanduiding_id=""
+        )
+        if last_bag_id:
+            queryset = queryset.filter(bag_nummeraanduiding_id__gt=last_bag_id)
+        addresses = list(
+            queryset.order_by()
+            .values_list("bag_nummeraanduiding_id", flat=True)
+            .distinct()
+            .order_by("bag_nummeraanduiding_id")[: batch_size + 1]
+        )
+        has_more = len(addresses) > batch_size
+        addresses = addresses[:batch_size]
+        outcomes = load_waste_addresses(addresses) if addresses else {}
 
-        rows = list(queryset[:batch_size])
-
-        processed = 0
         updated = 0
         skipped = 0
         failed = 0
 
-        for row in rows:
-            processed += 1
-            try:
-                was_updated = self.fill_empty_row(row)
-            except Exception:  # pragma: no cover
-                logger.exception(
-                    f"Unexpected error while updating waste device {row.pk}"
-                )
-                failed += 1
+        for address in addresses:
+            devices = self.waste_device_service.get_rows_queryset().filter(
+                bag_nummeraanduiding_id=address
+            )
+            data = outcomes[address]
+            if isinstance(data, Exception):
+                failed += devices.count()
                 continue
 
-            if was_updated:
-                updated += 1
-            else:
-                skipped += 1
+            fields = self.route_fields_for_data(data)
+            if not fields:
+                skipped += devices.count()
+                continue
+            fields["routes_updated_at"] = timezone.now()
+            updated += devices.update(**fields)
 
         return {
-            "processed": processed,
+            "attempted_addresses": len(addresses),
             "updated": updated,
             "skipped": skipped,
             "failed": failed,
-            "last_pk": str(rows[-1].pk) if rows else last_pk,
-            "has_more": len(rows) == batch_size,
+            "last_bag_id": addresses[-1] if addresses else last_bag_id,
+            "has_more": has_more,
         }
+
+    @staticmethod
+    def route_fields_for_data(data: list[dict]) -> dict:
+        fields = {}
+        postal_area = None
+        for fraction_data in data:
+            fraction = fraction_data.get("code", "").lower()
+            route_name = fraction_data.get("route_name")
+            postcode = fraction_data.get("postal_code")
+            if postcode and not postal_area:
+                postal_area = postcode[:4]
+
+            column_name = FRACTION_COLUMN_MAPPING.get(fraction)
+            if not column_name:
+                logger.warning("Unmapped fraction code '%s'", fraction)
+            if column_name and route_name:
+                fields[f"route_name_{column_name}"] = route_name
+
+        if postal_area:
+            fields["postal_area"] = postal_area
+        return fields
 
     def fill_empty_row(self, row: WasteDevice) -> bool:
         bag_nummeraanduiding_id = row.bag_nummeraanduiding_id
@@ -155,34 +186,12 @@ class ManualNotificationService(AbstractNotificationService):
         if not data:
             return False
 
-        postal_area = None
-        fields_to_update = []
-
-        for fraction_data in data:
-            fraction = fraction_data.get("code", "").lower()
-            route_name = fraction_data.get("route_name")
-            postcode = fraction_data.get("postal_code")
-
-            if postcode and not postal_area:
-                postal_area = postcode[:4]
-
-            column_name = FRACTION_COLUMN_MAPPING.get(fraction)
-            if not column_name:
-                logger.warning(f"Unmapped fraction code '{fraction}'")
-            if column_name and route_name:
-                field_name = f"route_name_{column_name}"
-                setattr(row, field_name, route_name)
-                if field_name not in fields_to_update:
-                    fields_to_update.append(field_name)
-
-        if postal_area:
-            row.postal_area = postal_area
-            fields_to_update.append("postal_area")
-
-        if not fields_to_update:
+        fields = self.route_fields_for_data(data)
+        if not fields:
             return False
 
+        for field_name, value in fields.items():
+            setattr(row, field_name, value)
         row.routes_updated_at = timezone.now()
-        fields_to_update.append("routes_updated_at")
-        row.save(update_fields=fields_to_update)
+        row.save(update_fields=[*fields, "routes_updated_at"])
         return True

@@ -1,4 +1,4 @@
-from datetime import timedelta
+from datetime import datetime, timedelta
 from unittest.mock import patch
 
 import freezegun
@@ -181,59 +181,114 @@ class ManualNotificationServiceTest(ResponsesActivatedAPITestCase):
         )
         self.assertEqual(devices, {"device1"})
 
-    def test_process_batch_counts_updated_skipped_and_has_more(self):
-        """Track updated and skipped rows and return pagination metadata for a batch."""
+    def test_process_batch_updates_every_device_for_each_unique_bag(self):
+        WasteDevice.objects.all().delete()
         self._create_device("batch_a")
         self._create_device("batch_b")
         self._create_device("batch_c")
-        baker.make(WasteDevice, device_id="batch_a")
-        baker.make(WasteDevice, device_id="batch_b")
-        baker.make(WasteDevice, device_id="batch_c")
-
-        with patch.object(
-            ManualNotificationService,
-            "fill_empty_row",
-            side_effect=[True, False],
+        for device_id, bag_id in (
+            ("batch_a", "bag-2"),
+            ("batch_b", "bag-1"),
+            ("batch_c", "bag-2"),
         ):
+            baker.make(
+                WasteDevice,
+                device_id=device_id,
+                bag_nummeraanduiding_id=bag_id,
+                route_name_organic=None,
+                route_name_glas="Existing route",
+                updated_at=timezone.make_aware(datetime(2024, 1, 1)),
+                routes_updated_at=None,
+            )
+
+        with patch(
+            "waste.services.notification.load_waste_addresses",
+            return_value={
+                "bag-1": [{"code": "gft", "route_name": "Route 1"}],
+                "bag-2": [{"code": "gft", "route_name": "Route 2"}],
+            },
+        ) as load:
             result = self.notification_service.process_batch(batch_size=2)
 
-        self.assertEqual(result["processed"], 2)
-        self.assertEqual(result["updated"], 1)
-        self.assertEqual(result["skipped"], 1)
+        load.assert_called_once_with(["bag-1", "bag-2"])
+        self.assertEqual(result["attempted_addresses"], 2)
+        self.assertEqual(result["updated"], 3)
+        self.assertEqual(result["skipped"], 0)
         self.assertEqual(result["failed"], 0)
-        self.assertEqual(result["last_pk"], "batch_b")
-        self.assertTrue(result["has_more"])
+        self.assertEqual(result["last_bag_id"], "bag-2")
+        self.assertFalse(result["has_more"])
+        updated_devices = WasteDevice.objects.filter(
+            device_id__in=["batch_a", "batch_b", "batch_c"]
+        )
+        self.assertEqual(
+            set(updated_devices.values_list("route_name_organic", flat=True)),
+            {"Route 1", "Route 2"},
+        )
+        self.assertEqual(
+            set(updated_devices.values_list("route_name_glas", flat=True)),
+            {"Existing route"},
+        )
+        self.assertEqual(
+            set(updated_devices.values_list("updated_at", flat=True)),
+            {timezone.make_aware(datetime(2024, 1, 1))},
+        )
 
-    def test_process_batch_counts_failed_rows(self):
-        """Count rows as failed when fill_empty_row raises an unexpected exception."""
+    def test_process_batch_preserves_cursor_when_address_lookup_fails(self):
+        WasteDevice.objects.all().delete()
         self._create_device("batch_failing")
-        baker.make(WasteDevice, device_id="batch_failing")
+        baker.make(
+            WasteDevice,
+            device_id="batch_failing",
+            bag_nummeraanduiding_id="bag-failing",
+        )
 
-        with patch.object(
-            ManualNotificationService,
-            "fill_empty_row",
-            side_effect=Exception("boom"),
+        with patch(
+            "waste.services.notification.load_waste_addresses",
+            return_value={"bag-failing": Exception("boom")},
         ):
             result = self.notification_service.process_batch(batch_size=1)
 
-        self.assertEqual(result["processed"], 1)
+        self.assertEqual(result["attempted_addresses"], 1)
         self.assertEqual(result["updated"], 0)
         self.assertEqual(result["skipped"], 0)
         self.assertEqual(result["failed"], 1)
-        self.assertEqual(result["last_pk"], "batch_failing")
-        self.assertTrue(result["has_more"])
+        self.assertEqual(result["last_bag_id"], "bag-failing")
+        self.assertFalse(result["has_more"])
+
+    def test_process_batch_continues_across_distinct_address_batches(self):
+        WasteDevice.objects.all().delete()
+        for bag_id in ("bag-c", "bag-a", "bag-b"):
+            device_id = f"device-{bag_id}"
+            self._create_device(device_id)
+            baker.make(WasteDevice, device_id=device_id, bag_nummeraanduiding_id=bag_id)
+
+        with patch(
+            "waste.services.notification.load_waste_addresses",
+            side_effect=[{"bag-a": []}, {"bag-b": []}],
+        ) as load:
+            first = self.notification_service.process_batch(batch_size=1)
+            second = self.notification_service.process_batch(
+                batch_size=1, last_bag_id=first["last_bag_id"]
+            )
+
+        self.assertEqual(first["last_bag_id"], "bag-a")
+        self.assertTrue(first["has_more"])
+        self.assertEqual(second["last_bag_id"], "bag-b")
+        self.assertTrue(second["has_more"])
+        self.assertEqual(load.call_args_list[0].args[0], ["bag-a"])
+        self.assertEqual(load.call_args_list[1].args[0], ["bag-b"])
 
     def test_process_batch_returns_empty_result_when_no_rows(self):
         """Return an empty-batch response when there are no rows to process."""
         result = self.notification_service.process_batch(
-            batch_size=5, last_pk="non_existing"
+            batch_size=5, last_bag_id="non_existing"
         )
 
-        self.assertEqual(result["processed"], 0)
+        self.assertEqual(result["attempted_addresses"], 0)
         self.assertEqual(result["updated"], 0)
         self.assertEqual(result["skipped"], 0)
         self.assertEqual(result["failed"], 0)
-        self.assertEqual(result["last_pk"], "non_existing")
+        self.assertEqual(result["last_bag_id"], "non_existing")
         self.assertFalse(result["has_more"])
 
     def test_fill_empty_row_sets_routes_updated_at(self):

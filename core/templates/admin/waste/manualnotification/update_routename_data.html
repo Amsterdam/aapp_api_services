@@ -10,7 +10,8 @@
 {% block content %}
   <h1>Update routename data</h1>
 
-  <p><strong>{{ processed }}</strong> van <strong>{{ total }}</strong> records verwerkt.</p>
+  <p><strong>{{ processed }}</strong> van <strong>{{ total }}</strong> unieke adressen geladen.</p>
+  <p>Abonnees: {{ total_devices }}</p>
   <p>Bijgewerkt: {{ updated }} | Overgeslagen: {{ skipped }} | Gefaald: {{ failed }}</p>
 
   <div style="width: 100%; max-width: 560px; border: 1px solid #ccc; background: #f4f4f4;">

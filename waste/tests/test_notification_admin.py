@@ -1,10 +1,11 @@
 from datetime import timedelta
+from unittest.mock import Mock, patch
 
 from django.conf import settings
 from django.contrib import admin
 from django.contrib.admin.widgets import BaseAdminDateWidget
 from django.contrib.auth.models import Group, User
-from django.test import RequestFactory, TestCase
+from django.test import RequestFactory, SimpleTestCase, TestCase
 from django.utils import timezone
 from model_bakery import baker
 
@@ -147,3 +148,72 @@ class TestNotificationAdmin(TestCase):
             self.notification_service.get_scheduled_notification(identifier)
         )
         self.assertFalse(ManualNotification.objects.filter(pk=notification.pk).exists())
+
+
+class TestNotificationPreparationContinuation(SimpleTestCase):
+    def setUp(self):
+        self.factory = RequestFactory()
+        self.admin_instance = NotificationAdmin(ManualNotification, admin.site)
+        self.request = self.factory.get(
+            "/admin/waste/manualnotification/update-routename-data/"
+        )
+        self.request.user = User(is_staff=True, is_superuser=True)
+        self.request.session = {
+            NotificationAdmin.ROUTE_UPDATE_SESSION_KEY: {
+                "version": 2,
+                "total_addresses": 2,
+                "attempted_addresses": 1,
+                "total_devices": 5,
+                "updated": 2,
+                "skipped": 0,
+                "failed": 0,
+                "last_bag_id": "bag-1",
+                "completed": False,
+            }
+        }
+
+    def test_continuation_advances_address_cursor_without_sending(self):
+        service = Mock()
+        service.process_batch.return_value = {
+            "attempted_addresses": 1,
+            "updated": 3,
+            "skipped": 0,
+            "failed": 1,
+            "last_bag_id": "bag-2",
+            "has_more": False,
+        }
+        self.admin_instance.notification_service = service
+
+        with (
+            patch.object(
+                self.admin_instance.admin_site, "each_context", return_value={}
+            ),
+            patch.object(self.admin_instance, "message_user") as message_user,
+        ):
+            response = self.admin_instance.update_routename_data(self.request)
+
+        service.process_batch.assert_called_once()
+        service.send.assert_not_called()
+        service.upsert.assert_not_called()
+        state = self.request.session[NotificationAdmin.ROUTE_UPDATE_SESSION_KEY]
+        self.assertEqual(state["attempted_addresses"], 2)
+        self.assertEqual(state["updated"], 5)
+        self.assertEqual(state["failed"], 1)
+        self.assertEqual(state["last_bag_id"], "bag-2")
+        self.assertTrue(state["completed"])
+        self.assertTrue(response.context_data["completed"])
+        self.assertIn("voltooid met fouten", message_user.call_args.args[1])
+
+    def test_completed_continuation_does_not_repeat_address_lookups(self):
+        self.request.session[NotificationAdmin.ROUTE_UPDATE_SESSION_KEY][
+            "completed"
+        ] = True
+        service = Mock()
+        self.admin_instance.notification_service = service
+
+        with patch.object(
+            self.admin_instance.admin_site, "each_context", return_value={}
+        ):
+            self.admin_instance.update_routename_data(self.request)
+
+        service.process_batch.assert_not_called()
