@@ -19,9 +19,10 @@ Implement the final approved goal, acceptance criteria, and constraints. Follow 
 2. For executable changes, add an appropriate failing behavior test and confirm it fails for the intended reason.
 3. Implement a focused, complete solution, then refactor while keeping tests green. Repeat within the assignment until approved behavior is satisfied.
 4. Run relevant tests and non-fixing lint using AGENTS.md. Documentation-only changes need content verification, not invented runtime tests. Report failed or unavailable checks; never weaken assertions or launch unassigned remediation.
-5. Review the assignment's changes and evidence, make authorized commits, and hand off. Fixing commands for reported findings remain subject to the repair assignment.
+5. Update relevant documentation for staged changes and the branch diff against `main`, following [AGENTS.md](/AGENTS.md) and [.github/copilot-instructions.md](/.github/copilot-instructions.md). If none is relevant, report "No relevant changes to the documentation."
+6. Review the assignment's changes and evidence, make authorized commits, and hand off. Fixing commands for reported findings remain subject to the repair assignment.
 
 ## Handoff
 - Receive the approved brief, criteria, constraints, relevant codebase context, and optional exact plan path.
-- Return changes against criteria, plan path used (or none supplied), exact validation commands/results, resulting commit when created, assumptions, and unresolved risks. For repairs, report the assignment's outcome without starting another repair.
+- Return changes against criteria, documentation updates (or none relevant), plan path used (or none supplied), exact validation commands/results, resulting commit when created, assumptions, and unresolved risks. For repairs, report the assignment's outcome without starting another repair.
 - Use history rooted at supplied `original_git_hash` for provenance when needed.
