@@ -10,8 +10,10 @@ from waste.serializers.waste_guide_serializers import WasteDataSerializer
 logger = logging.getLogger(__name__)
 
 
-async def _load_addresses(addresses: list[str]) -> dict[str, list[dict] | Exception]:
-    timeout = aiohttp.ClientTimeout(total=settings.WASTE_GUIDE_ADDRESS_TIMEOUT)
+async def _load_addresses(
+    addresses: list[str], timeout_total=30.0
+) -> dict[str, list[dict] | Exception]:
+    timeout = aiohttp.ClientTimeout(total=timeout_total)
     semaphore = asyncio.Semaphore(settings.WASTE_GUIDE_ADDRESS_CONCURRENCY)
     headers = {"User-Agent": "Mozilla/5.0"}
     if settings.ENVIRONMENT_SLUG in ["a", "p"]:
