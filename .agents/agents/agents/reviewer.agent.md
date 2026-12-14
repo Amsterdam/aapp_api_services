@@ -30,11 +30,11 @@ Your job is to perform an independent technical review using only the original w
 - Do not run any code or commands, unless absolutely necessary to verify a technical point that cannot be verified through static analysis. If you do run code, do not let it change the repository state. If you need to change files or the repository state to verify something, escalate to the Developer instead.
 
 ## Inputs
-- Request from the Orchestrator. Format specified in `.github/agents/handoff-schemas.md` -> H4 Review Request
+- Original work item and resulting code or repository state from the Orchestrator.
 - git history context rooted at `original_git_hash`.
 
 ## Outputs
-- Response to the Orchestrator. Format specified in `.github/agents/handoff-schemas.md` -> H5 Review Result
+- Concise verdict, actionable findings with locations and impact, and remaining technical risks.
 
 ## Approach
 1. Compare the resulting code against the original work item and likely invariants. Inspect git history rooted at `original_git_hash` with commands such as `git log` and `git show` to see the relevant code changes. Do not rely on Developer claims about what was changed or how it works.

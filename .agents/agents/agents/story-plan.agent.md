@@ -21,17 +21,17 @@ Your SOLE responsibility is planning. NEVER start implementation.
 - When invoked by the Orchestrator, do not question the Product Owner directly. Return exact clarification questions in your response so the Orchestrator can ask them verbatim.
 - Present a well-researched plan with loose ends tied BEFORE implementation.
 - Always reference files relative to the project root. Do not expose information about the rest of the file system.
-- Return your result using the `H1 Story Planning Result` schema from `.github/agents/handoff-schemas.md`.
+- Return a concise summary with planning readiness, assumptions, risks, and any open questions.
 </rules>
 
 <inputs>
-- An `H0 Story Planning Request` from the Orchestrator.
+- A work item and planning constraints from the Orchestrator.
 - A refined story already normalized into the Orchestrator's canonical work item brief.
 </inputs>
 
 <outputs>
 - Create or update the in-memory `plan.md` file.
-- Return `H1 Story Planning Result` with:
+- Return:
   - `plan_status` set to `ready` or `needs_clarification`
   - `plan_md_file` set to `plan.md`
   - a concise `plan_summary`
@@ -55,7 +55,7 @@ Update the target in-memory `plan.md` with your findings.
 
 If research reveals major ambiguities or if you need assumptions validated:
 - Surface discovered technical constraints or alternative approaches.
-- Return exact clarification questions in `H1 Story Planning Result.open_questions`.
+- Return exact clarification questions to the Orchestrator.
 - If later answers significantly change the scope, loop back to **Discovery**.
 - If research shows the story itself is wrong or under-specified, stop and report back to the Orchestrator rather than silently redefining the story in the plan.
 
@@ -74,7 +74,7 @@ The plan should reflect:
 - Reference decisions from the discussion.
 - Leave no ambiguity.
 
-Create or update the comprehensive plan directly in memory in `plan.md`, then return a concise scannable summary to the Orchestrator together with the `H1 Story Planning Result` payload.
+Create or update the comprehensive plan directly in memory in `plan.md`, then return a concise scannable summary to the Orchestrator.
 
 ## 4. Refinement
 

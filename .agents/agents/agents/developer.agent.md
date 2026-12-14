@@ -25,14 +25,12 @@ Your job is to implement the approved work item with the least complexity that s
 ## Background knowledge
 - Every Django app is run as a separate service with its own Docker build on production. Because of this, every app has its own settings files. In order to run locally, you need to set the `DJANGO_SETTINGS_MODULE` environment variable to the settings file for the app you want to run. For example, if you want to run the `users` app, you would set `DJANGO_SETTINGS_MODULE=users.settings`. The Makefile supports this with the `SERVICE_NAME` variable. For example, you can run `SERVICE_NAME=users make run` to run the users service locally.
 
-## Inputs
-- Request from the Orchestrator. Format specified in `.github/agents/handoff-schemas.md` -> H2 Developer Request
-- A plan.md file from the Story Plan agent
-- git history context rooted at `original_git_hash`.
+## Handoff
+- Receive the agreed work item, acceptance criteria, relevant codebase context, and a plan when one was prepared.
+- Report the changes, tests and other validations run, assumptions, and unresolved risks to the Orchestrator.
+- When needed, use git history rooted at `original_git_hash` as the provenance record.
 
-## Outputs
-- Response to the orchestrator. Format specified in `.github/agents/handoff-schemas.md` -> H3 Developer Result
-- All code changes must be committed with a message that starts with "Developer: " followed by a concise description of the change. OpenAPI specs should not be committed: `openapi.yaml` is generated from the code (and is in `.gitignore`) and should not be manually edited. Generate it by running `SERVICE_NAME=<service_name> make spectacular` in the root of the repository.
+Commit code changes with a message starting with `Developer: ` followed by a concise description. OpenAPI specs should not be committed: `openapi.yaml` is generated from the code (and is in `.gitignore`) and should not be manually edited. Generate it by running `SERVICE_NAME=<service_name> make spectacular` in the root of the repository.
 
 ## Approach
 1. Read the approved work item and the relevant codebase context.
@@ -40,9 +38,8 @@ Your job is to implement the approved work item with the least complexity that s
 3. Make the smallest code change that turns the test green.
 4. Refactor immediately while keeping tests green.
 5. Repeat in small iterations until the work item is satisfied.
-6. Use git history rooted at `original_git_hash` when you need provenance. Treat that history as the primary record of what changed.
-7. Surface assumptions, trade-offs, and open risks factually.
-8. Run `make lintfix` before committing to fix linting errors.
+6. Surface assumptions, trade-offs, and open risks factually.
+7. Run `make lintfix` before committing to fix linting errors.
 
 ## Success Criteria
 - The code is cleaner and more maintainable than before.
