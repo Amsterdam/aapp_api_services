@@ -34,31 +34,48 @@ def _search_modules(query):
     return results
 
 
-def _search_swiftype(query):
-    """Doe een call naar Swiftype; geef bij falen een lege lijst terug."""
-    if not settings.SWIFTYPE_URL or not settings.ENGINE_KEY:
-        print("[swiftype] niet geconfigureerd, skip")
+GRAPHQL_SEARCH_QUERY = 
+query($s: String!) {
+  search(searchQuery: $s) {
+    name
+    results {
+      title
+      excerpt
+      path
+    }
+  }
+}
+
+
+
+def _search_drupal(query):
+    """Doe een GraphQL-zoekcall naar Drupal; geef bij falen een lege lijst terug."""
+    if not settings.DRUPAL_URL:
+        print("[drupal] niet geconfigureerd, skip")
         return []
 
     try:
-        print(f"[swiftype] GET {settings.SWIFTYPE_URL} q={query!r}")
-        resp = requests.get(
-            settings.SWIFTYPE_URL,
-            params={"engine_key": settings.ENGINE_KEY, "q": query},
-            timeout=5,
+        response = requests.post(
+            settings.DRUPAL_URL,
+            json={"query": GRAPHQL_SEARCH_QUERY, "variables": {"s": query}},
+            headers={"Content-Type": "application/json"},
+            timeout=10,
         )
-        print(f"[swiftype] status={resp.status_code}")
-        resp.raise_for_status()
-        records = resp.json().get("records", {}).get("page", [])
-        print(f"[swiftype] {len(records)} resultaten")
-        return [
-            {"url": r.get("url"), "description": r.get("title")}
-            for r in records
+        response.raise_for_status()
+               body = response.json()
+        results = [
+            {
+                "url": node["path"],
+                "description": node["title"],
+                "excerpt": node.get("excerpt", "") or "",
+            }
+            for node in body["data"]["search"]["results"]
         ]
-    except Exception as e:
-        print(f"[swiftype] call failed, degrade naar deeplinks-only: {e}")
+        print(f"[drupal] status={response.status_code}, {len(results)} resultaten")
+        return results
+    except (requests.exceptions.RequestException, KeyError, ValueError) as err:
+        print(f"[drupal] call mislukt: {err}")
         return []
-
 
 @api_view(["GET"])
 def search(request):
