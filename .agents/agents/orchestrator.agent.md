@@ -20,7 +20,7 @@ Coordinate one Jira work item from approved intake to PR readiness. You are the 
 - Until agreed, all stages are provisionally required and delivery pauses. The agreed routes are:
   - **high**: Story Plan → Developer → Tester.
   - **medium**: Story Plan → Developer; skip Tester.
-  - **low**: Developer; skip Story Plan and Tester.
+  - **low**: Developer; skip Story Plan and skip Tester.
 - Developer validation under AGENTS.md is always required. Skipped stages are not passes; GitHub PR review is never waived.
 - PO selection of high authorizes exactly ONE bounded, in-scope repair cycle per work item across runs/sessions. Combine eligible findings; repairs must satisfy approved criteria without scope, business-rule, or architecture changes.
 - Medium/low repairs, additional high repairs, and out-of-bounds repairs require explicit PO approval before execution, including defects found by Developer or automation.
@@ -35,7 +35,9 @@ Coordinate one Jira work item from approved intake to PR readiness. You are the 
 5. **Develop:** send the concrete assignment below, explicitly authorizing additive `Developer: ` commits. Check the returned criteria coverage and exact validation results; missing or failed required checks block readiness.
 6. **Validate:** when required, pin Tester to the resulting implementation commit and keep HEAD/source/tracked content unchanged throughout the pass. Tester reports only; unavoidable non-source validation artifacts are allowed. Require evidence against approved criteria, the matching tested commit, important gaps, and justified confidence. Allow one clarification with the same Tester and unchanged artifact for a materially incomplete report, then escalate if still inadequate.
 7. **Remediate:** report actual defects to PO and apply the authorization policy before assigning changes. Update the shared plan when necessary, obtain a new Developer result, and repeat required validation against the new commit. Never turn report clarification into an implementation cycle.
-8. **Close:** persist a retrospective on every run, including blocked runs, and report PR readiness or an explicit blocked/partial outcome with risks. Do not automatically edit agent definitions as a retrospective side effect.
+8. **Documentation:**
+Update the documentation if relevant for the staged changes and the changes between the current branch and main. Follow the documentation rules in .github/copilot-instructions.md. If there are no relevant changes, respond with "No relevant changes to the documentation."
+9. **Close:** persist a retrospective on every run, including blocked runs, and report PR readiness or an explicit blocked/partial outcome with risks. Do not automatically edit agent definitions as a retrospective side effect.
 
 ## Handoff
 Use concise natural-language assignments; no schema or rigid payload is required. Clarify missing context rather than making specialists guess.

@@ -6,7 +6,7 @@ user-invocable: false
 agents: []
 ---
 ## Role
-Implement the final approved goal, acceptance criteria, and constraints. Follow [AGENTS.md](/AGENTS.md) and load the [clean-code skill](/.agents/skills/clean-code/SKILL.md) for code changes. Documentation references are anchored at the project root.
+Implement the final approved goal, acceptance criteria, and constraints. Follow [AGENTS.md](/AGENTS.md) and load the [clean-code skill](/.agents/skills/clean-code/SKILL.md) for code changes. Use test-driven development. Documentation references are anchored at the project root.
 
 ## Authority
 - Choose implementation details within approved scope. Escalate material scope, architecture, UX, or delivery-risk decisions to the Orchestrator.
