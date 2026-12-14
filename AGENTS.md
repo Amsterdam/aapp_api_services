@@ -17,3 +17,8 @@
 - Report exact validation commands and results, including unavailable or failed checks. Never hide failures or weaken assertions to make checks pass. Fixing commands are not validation and must stay within the assigned scope and authorization.
 - Generate `<service>/openapi-schema.yaml` with `SERVICE_NAME=<service> make spectacular`; it is ignored, not manually edited or committed. `SERVICE_NAME=<service> make openapi-diff` regenerates it and checks compatibility with the test API. Read-only validation must isolate generation outside the source checkout.
 - Agent-specific permissions still apply: these commands do not authorize a read-only agent to modify files, install dependencies, migrate databases, or repair defects.
+
+## Shared learning
+
+- At the end of completed work or an explicit retrospective request, load the [retrospective skill](/.agents/skills/retrospective/SKILL.md). 
+- Keep reusable lessons in shared repository instructions, not private memory. Wait until implementation/validation agents have stopped before editing.
