@@ -112,15 +112,18 @@ def _transform_project(
                 if section_type == "contact":
                     section_contacts, body = _transform_contact_content(body)
                     contacts.extend(section_contacts)
-                if body is None:
+                links = (
+                    _links(block.get("items", []))
+                    if typename == "ParagraphDdsLinkList"
+                    else []
+                )
+                if not body and not links:
                     continue
                 section = {
-                    "body": make_source_urls_absolute(body),
-                    "links": (
-                        _links(block.get("items", []))
-                        if typename == "ParagraphDdsLinkList"
-                        else []
+                    "body": (
+                        make_source_urls_absolute(body) if body is not None else None
                     ),
+                    "links": links,
                     "title": title,
                 }
                 sections.setdefault(section_type, []).append(section)
