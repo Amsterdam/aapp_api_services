@@ -5,6 +5,7 @@ from django.db import IntegrityError
 from django.db.models.deletion import ProtectedError
 from django.test import TestCase
 from django.utils import timezone
+from freezegun import freeze_time
 from model_bakery import baker
 
 from modules.models import (
@@ -52,6 +53,26 @@ class TestMaintenanceModel(TestCase):
         maintenance.save()
         maintenance.notification_center_at = timezone.now() - timedelta(hours=1)
         self.assert_invalid_fields(maintenance, "notification_center_at")
+
+    def test_new_and_changed_notification_dates_must_be_outside_lock_window(self):
+        with freeze_time("2026-12-15 12:00:00"):
+            for seconds in (0, 30, 60, 61):
+                for existing in (False, True):
+                    with self.subTest(seconds=seconds, existing=existing):
+                        maintenance = self.prepare_maintenance(
+                            notification_center_at=timezone.now() + timedelta(days=1)
+                        )
+                        if existing:
+                            maintenance.save()
+                        maintenance.notification_center_at = timezone.now() + timedelta(
+                            seconds=seconds
+                        )
+                        if seconds <= 60:
+                            self.assert_invalid_fields(
+                                maintenance, "notification_center_at"
+                            )
+                        else:
+                            maintenance.full_clean()
 
     def test_persists_all_fields_and_protects_linked_module(self):
         now = timezone.now()

@@ -157,23 +157,30 @@ class Maintenance(models.Model):
             )
         if errors:
             raise ValidationError(errors)
+        self.validate_notification_time(previous)
+
+    def validate_notification_time(self, previous=None):
+        if self.notification_is_locked and (
+            previous is None
+            or self.notification_center_at != previous.notification_center_at
+        ):
+            raise ValidationError(
+                {
+                    "notification_center_at": (
+                        "Kies een notificatiedatum die meer dan een minuut in de toekomst ligt."
+                    )
+                }
+            )
 
     def clean(self):
         super().clean()
 
         errors = {}
-        if (
-            self.notification_center_at
-            and self.notification_center_at <= timezone.now()
-            and not type(self)
-            .objects.filter(
-                pk=self.pk, notification_center_at=self.notification_center_at
-            )
-            .exists()
-        ):
-            errors["notification_center_at"] = (
-                "De datum voor de notificatie mag niet in het verleden liggen."
-            )
+        previous = None if self._state.adding else type(self).objects.get(pk=self.pk)
+        try:
+            self.validate_notification_time(previous)
+        except ValidationError as error:
+            errors.update(error.message_dict)
         if self.notification_center_at and not (self.notification_body or "").strip():
             errors["notification_body"] = (
                 "Vul een bericht in als een aankondigingsdatum is ingesteld."

@@ -1,10 +1,15 @@
 from django.contrib import admin
+from django.core.exceptions import ValidationError
 from django.db import models
 
 from modules.admin.forms.maintenance_form import MaintenanceForm
 from modules.admin.widgets import MinuteDateTimeWidget
 from modules.models import Maintenance
 from modules.services.notification import MaintenanceNotificationService
+
+
+class MaintenanceSaveValidationError(ValidationError):
+    pass
 
 
 class MaintenanceAdmin(admin.ModelAdmin):
@@ -36,6 +41,33 @@ class MaintenanceAdmin(admin.ModelAdmin):
         "is_deleted",
     ]
 
+    def changeform_view(self, request, object_id=None, form_url="", extra_context=None):
+        try:
+            return super().changeform_view(request, object_id, form_url, extra_context)
+        except MaintenanceSaveValidationError as error:
+            # The failed save transaction has rolled back before rebinding the POST.
+            request._maintenance_save_error = error
+            try:
+                return super().changeform_view(
+                    request, object_id, form_url, extra_context
+                )
+            finally:
+                del request._maintenance_save_error
+
+    def get_form(self, request, obj=None, **kwargs):
+        form_class = super().get_form(request, obj, **kwargs)
+        error = getattr(request, "_maintenance_save_error", None)
+        if error is None:
+            return form_class
+
+        class InvalidMaintenanceForm(form_class):
+            def clean(self):
+                cleaned_data = super().clean()
+                self.add_error(None, error)
+                return cleaned_data
+
+        return InvalidMaintenanceForm
+
     def get_readonly_fields(self, request, obj: Maintenance | None = None):
         """
         Return a list of readonly fields for the given object.
@@ -43,6 +75,9 @@ class MaintenanceAdmin(admin.ModelAdmin):
         If the object has a module assigned, the module field is readonly.
         If the notification is due within a minute or has passed, related fields are readonly.
         """
+        # ModelForm validation mutates obj even when the submitted values are invalid.
+        if obj is not None:
+            obj = None if obj._state.adding else Maintenance.objects.get(pk=obj.pk)
         readonly_fields = list(super().get_readonly_fields(request, obj))
         if obj and obj.is_deleted:
             readonly_fields.extend(
@@ -85,8 +120,14 @@ class MaintenanceAdmin(admin.ModelAdmin):
         notification_locked = False
         if change:
             previous = Maintenance.objects.select_related("module").get(pk=obj.pk)
-            obj.validate_update(previous)
             notification_locked = previous.notification_is_locked
+        try:
+            if previous is None:
+                obj.validate_notification_time()
+            else:
+                obj.validate_update(previous)
+        except ValidationError as error:
+            raise MaintenanceSaveValidationError(error) from error
 
         # save the maintenance object first to ensure it has a primary key and is in a consistent state
         super().save_model(request, obj, form, change)

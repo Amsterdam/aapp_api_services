@@ -1,6 +1,8 @@
 from datetime import timedelta
+from unittest.mock import patch
 
 from django.contrib import admin
+from django.contrib.admin.models import LogEntry
 from django.contrib.admin.widgets import BaseAdminDateWidget
 from django.contrib.auth.models import User
 from django.core.exceptions import ValidationError
@@ -66,6 +68,35 @@ class TestMaintenanceAdmin(TestCase):
             self.request, maintenance, form, change=instance is not None
         )
         return maintenance
+
+    def notification_form_data(self, maintenance, **changes):
+        return {
+            "module": maintenance.module_id,
+            **datetime_data(
+                "notification_center_at", maintenance.notification_center_at
+            ),
+            "notification_title": maintenance.notification_title,
+            "notification_body": maintenance.notification_body,
+            "button_label": maintenance.button_label,
+            **changes,
+        }
+
+    def post_crossing_cutoff(self, url, data, notification_time):
+        """Validate at 61 seconds before delivery, then save at the 60-second lock."""
+        original_save_form = self.admin.save_form
+        with freeze_time(notification_time - timedelta(seconds=61)) as clock:
+
+            def save_at_cutoff(*args, **kwargs):
+                clock.tick(timedelta(seconds=1))
+                return original_save_form(*args, **kwargs)
+
+            with patch.object(self.admin, "save_form", side_effect=save_at_cutoff):
+                return self.client.post(url, data)
+
+    def assert_scheduled_time(self, maintenance, expected):
+        maintenance.refresh_from_db()
+        self.assertEqual(maintenance.notification_center_at, expected)
+        self.assertEqual(ScheduledNotification.objects.get().scheduled_for, expected)
 
     def test_scheduled_messages_show_errors_on_missing_body_fields(self):
         module = baker.make(Module)
@@ -286,6 +317,112 @@ class TestMaintenanceAdmin(TestCase):
         maintenance.refresh_from_db()
         self.assertEqual(maintenance.notification_body, "Onderhoud")
         self.assertEqual(ScheduledNotification.objects.get().body, "Onderhoud")
+
+    def test_invalid_notification_time_stays_editable_and_does_not_change_schedule(
+        self,
+    ):
+        """Reject 'now', then correct the same form without reloading it."""
+        maintenance = self.schedule_maintenance()
+        self.client.force_login(self.user)
+        url = reverse("admin:modules_maintenance_change", args=[maintenance.pk])
+        with freeze_time(self.future_date - timedelta(hours=2)):
+            data = self.notification_form_data(
+                maintenance,
+                **datetime_data("notification_center_at", timezone.localtime()),
+            )
+            response = self.client.post(url, data)
+            self.assertEqual(response.status_code, 200)
+            form = response.context["adminform"].form
+            self.assertIn("notification_center_at", form.errors)
+            self.assertContains(response, form.errors["notification_center_at"][0])
+            self.assertNotIn(
+                "notification_center_at", response.context["adminform"].readonly_fields
+            )
+            for field in (
+                "notification_center_at",
+                "notification_title",
+                "notification_body",
+            ):
+                self.assertIn(field, form.fields)
+            self.assert_scheduled_time(maintenance, self.future_date)
+
+            corrected_time = self.future_date + timedelta(hours=1)
+            data.update(datetime_data("notification_center_at", corrected_time))
+            self.assertEqual(self.client.post(url, data).status_code, 302)
+            self.assert_scheduled_time(maintenance, corrected_time)
+
+    def test_cutoff_crossed_after_form_validation_returns_form_error(self):
+        """The existing schedule locks after validation; reject the whole edit."""
+        maintenance = self.schedule_maintenance()
+        self.client.force_login(self.user)
+        url = reverse("admin:modules_maintenance_change", args=[maintenance.pk])
+        data = self.notification_form_data(
+            maintenance,
+            notification_body="Changed announcement",
+            app_reason="Unsaved reason",
+        )
+        response = self.post_crossing_cutoff(url, data, self.future_date)
+
+        self.assertEqual(response.status_code, 200)
+        form = response.context["adminform"].form
+        self.assertTrue(form.is_bound)
+        self.assertIn(
+            "De notificatie kan vanaf een minuut voor verzending niet worden gewijzigd.",
+            form.non_field_errors(),
+        )
+        self.assertEqual(form["app_reason"].value(), "Unsaved reason")
+        self.assertEqual(form.data["notification_body"], "Changed announcement")
+        maintenance.refresh_from_db()
+        self.assertEqual(maintenance.notification_body, "Onderhoud")
+        self.assertNotEqual(maintenance.app_reason, "Unsaved reason")
+        self.assertEqual(ScheduledNotification.objects.get().body, "Onderhoud")
+        self.assertFalse(
+            LogEntry.objects.filter(object_id=str(maintenance.pk)).exists()
+        )
+
+    def test_new_notification_time_is_rechecked_before_save(self):
+        """Both adding and rescheduling reject a requested time that becomes locked."""
+        maintenance = self.schedule_maintenance()
+        self.client.force_login(self.user)
+        target = self.future_date - timedelta(hours=1)
+        data = self.notification_form_data(
+            maintenance,
+            notification_body="Changed announcement",
+            **datetime_data("notification_center_at", target),
+        )
+        for change in (False, True):
+            with self.subTest(change=change):
+                url = (
+                    reverse("admin:modules_maintenance_change", args=[maintenance.pk])
+                    if change
+                    else reverse("admin:modules_maintenance_add")
+                )
+                response = self.post_crossing_cutoff(url, data, target)
+                self.assertEqual(response.status_code, 200)
+                form = response.context["adminform"].form
+                self.assertIn("notification_center_at", form.errors)
+                self.assertContains(response, form.errors["notification_center_at"][0])
+                self.assertNotIn(
+                    "notification_center_at",
+                    response.context["adminform"].readonly_fields,
+                )
+                self.assertEqual(Maintenance.objects.count(), 1)
+                self.assert_scheduled_time(maintenance, self.future_date)
+
+    def test_unrelated_save_validation_errors_are_not_rebound(self):
+        """Only update-validation failures become form errors, not sync failures."""
+        maintenance = self.schedule_maintenance()
+        self.client.force_login(self.user)
+        url = reverse("admin:modules_maintenance_change", args=[maintenance.pk])
+        with (
+            patch.object(
+                self.admin,
+                "_sync_notification",
+                side_effect=ValidationError("Failed sync"),
+            ),
+            self.assertRaisesMessage(ValidationError, "Failed sync"),
+        ):
+            self.client.post(url, {"button_label": maintenance.button_label})
 
     def test_notification_fields_lock_one_minute_before_delivery(self):
         maintenance = baker.make(Maintenance, **self.maintenance_values)
