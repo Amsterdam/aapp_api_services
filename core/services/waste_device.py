@@ -1,7 +1,6 @@
-import logging
 from datetime import date, datetime, time
 
-from django.db.models import Max, Q
+from django.db.models import Q
 from django.utils import timezone
 
 from notification.models.notification_models import Device
@@ -11,8 +10,6 @@ from notification.models.waste_guide_models import (
 from notification.models.waste_guide_models import (
     WasteDevice,
 )
-
-logger = logging.getLogger(__name__)
 
 
 class WasteDeviceService:
@@ -85,15 +82,3 @@ class WasteDeviceService:
 
     def get_rows_queryset(self):
         return WasteDevice.objects.all()
-
-    def get_total_rows(self) -> int:
-        return self.get_rows_queryset().count()
-
-    def get_rows_without_route_updated_at(self):
-        return WasteDevice.objects.filter(routes_updated_at__isnull=True)
-
-    def get_rowcount_without_route_updated_at(self):
-        return self.get_rows_without_route_updated_at().count()
-
-    def get_latest_route_updated_at(self):
-        return WasteDevice.objects.aggregate(latest=Max("routes_updated_at"))["latest"]
