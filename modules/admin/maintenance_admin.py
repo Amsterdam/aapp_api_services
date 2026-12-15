@@ -78,6 +78,9 @@ class MaintenanceAdmin(admin.ModelAdmin):
         return readonly_fields
 
     def save_model(self, request, obj, form, change):
+        """Save the maintenance object and handle notification scheduling."""
+
+        # load and validate the previous state of the maintenance object if it exists
         previous = None
         notification_locked = False
         if change:
@@ -85,12 +88,23 @@ class MaintenanceAdmin(admin.ModelAdmin):
             obj.validate_update(previous)
             notification_locked = previous.notification_is_locked
 
+        # save the maintenance object first to ensure it has a primary key and is in a consistent state
         super().save_model(request, obj, form, change)
+
+        # synchronize the notification
+        self._sync_notification(obj, previous, notification_locked)
+
+    def _sync_notification(self, obj, previous, notification_locked):
+        """
+        Synchronize the maintenance notification based on the current and previous state.
+        If the maintenance is deleted or the notification center date is None, the notification is deleted.
+        If the notification is not locked, it is created or updated as needed.
+        """
         service = MaintenanceNotificationService(obj.module.slug)
         if obj.is_deleted or obj.notification_center_at is None:
             service.delete_maintenance_notification(obj)
         elif not notification_locked:
-            maintenance_created = not change
+            maintenance_created = previous is None
             notification_changed = previous is not None and (
                 previous.notification_center_at != obj.notification_center_at
                 or previous.notification_body != obj.notification_body
