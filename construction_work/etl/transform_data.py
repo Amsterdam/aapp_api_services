@@ -120,9 +120,7 @@ def _transform_project(
                 if not body and not links:
                     continue
                 section = {
-                    "body": (
-                        make_source_urls_absolute(body) if body is not None else None
-                    ),
+                    "body": make_source_urls_absolute(body or ""),
                     "links": links,
                     "title": title,
                 }
