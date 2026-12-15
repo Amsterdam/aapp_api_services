@@ -9,7 +9,7 @@ from contact.icons import IconPath
 
 class ChristmasTreeData(ChoicesEnum):
     CHRISTMAS_TREE = DataLayer(
-        label="Inleverpunt kerstboom", code=45487, icon_label="christmas_tree"
+        label="Inleverplek kerstboom", code=45487, icon_label="christmas_tree"
     )
 
 
