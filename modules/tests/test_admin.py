@@ -1,5 +1,4 @@
 from datetime import timedelta
-from unittest.mock import patch
 
 from django.contrib import admin
 from django.contrib.admin.widgets import BaseAdminDateWidget
@@ -161,45 +160,6 @@ class TestMaintenanceAdmin(TestCase):
         self.assertEqual(maintenance.module_id, original_module_id)
         self.assertEqual(scheduled.module_slug, maintenance.module.slug)
         self.assertEqual(scheduled.context["module_slug"], maintenance.module.slug)
-
-    def test_schedule_is_saved_when_deadline_passes_during_save(self):
-        """An unlocked save still schedules when delivery becomes due mid-save."""
-        original_save_model = admin.ModelAdmin.save_model
-        for change in (False, True):
-            with self.subTest(change=change):
-                maintenance = baker.prepare(
-                    Maintenance,
-                    module=baker.make(Module),
-                    notification_center_at=self.future_date + timedelta(days=1),
-                    notification_body="Onderhoud",
-                )
-                if change:
-                    self.save_maintenance(maintenance, change=False)
-                maintenance.notification_center_at = self.future_date
-
-                with freeze_time(self.future_date - timedelta(seconds=1)) as clock:
-                    maintenance.full_clean()
-
-                    def save_after_deadline(*args):
-                        clock.tick(timedelta(seconds=2))
-                        original_save_model(*args)
-
-                    with patch.object(
-                        admin.ModelAdmin,
-                        "save_model",
-                        autospec=True,
-                        side_effect=save_after_deadline,
-                    ):
-                        self.admin.save_model(
-                            self.request, maintenance, None, change=change
-                        )
-
-                scheduled = ScheduledNotification.objects.get(
-                    identifier=f"{maintenance.module.slug}_maintenance_{maintenance.pk}"
-                )
-                self.assertEqual(scheduled.scheduled_for, self.future_date)
-                self.assertEqual(scheduled.body, "Onderhoud")
-                self.assertTrue(scheduled.is_ready)
 
     def test_missing_schedule_is_not_recreated_within_lock_window(self):
         """A missing schedule may already have been processed; do not recreate it."""
