@@ -50,6 +50,7 @@ class ProjectTimelineItem(models.Model):
     title = models.CharField(null=True, blank=True)
     body = models.CharField(null=True, blank=True)
     collapsed = models.BooleanField(null=True, blank=True)
+    source_position = models.PositiveIntegerField(null=True, blank=True)
     parent = models.ForeignKey(
         "self", on_delete=models.CASCADE, null=True, blank=True, related_name="items"
     )  # Recursive relationship

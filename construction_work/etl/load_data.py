@@ -159,23 +159,29 @@ def get_timeline(data, project):
     if not timeline_data.get("items"):
         return []
     items = []
-    for item in timeline_data.get("items"):
-        items += get_timeline_items(item, project=project)
+    for position, item in enumerate(timeline_data.get("items")):
+        items += get_timeline_items(item, position, project=project)
     return items
 
 
-def get_timeline_items(timeline_data, project=None, parent=None):
+def get_timeline_items(
+    timeline_data: dict,
+    source_position: int,
+    project: Project | None = None,
+    parent: ProjectTimelineItem | None = None,
+) -> list[ProjectTimelineItem]:
     parent = ProjectTimelineItem(
         title=timeline_data.get("title"),
         body=timeline_data.get("body"),
         collapsed=timeline_data.get("collapsed"),
+        source_position=source_position,
         project=project,
         parent=parent,
     )
     timeline_items = [parent]
     if timeline_data.get("items"):
-        for item in timeline_data.get("items"):
-            timeline_items += get_timeline_items(item, parent=parent)
+        for position, item in enumerate(timeline_data.get("items")):
+            timeline_items += get_timeline_items(item, position, parent=parent)
     return timeline_items
 
 
