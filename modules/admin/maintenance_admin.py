@@ -119,7 +119,11 @@ class MaintenanceAdmin(admin.ModelAdmin):
         previous = None
         notification_locked = False
         if change:
-            previous = Maintenance.objects.select_related("module").get(pk=obj.pk)
+            previous = (
+                Maintenance.objects.select_for_update()
+                .select_related("module")
+                .get(pk=obj.pk)
+            )
             notification_locked = previous.notification_is_locked
         try:
             if previous is None:
