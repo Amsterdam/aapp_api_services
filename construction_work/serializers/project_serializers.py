@@ -277,7 +277,9 @@ class ProjectExtendedWithFollowersSerializer(ProjectExtendedSerializer):
         """
         This is a recursive function to build the timeline items tree
         """
-        timeline_items = ProjectTimelineItem.objects.filter(id__in=item_ids)
+        timeline_items = ProjectTimelineItem.objects.filter(id__in=item_ids).order_by(
+            "source_position"
+        )
         collapsed_idx = [
             i for i, item in enumerate(timeline_items) if not item.collapsed
         ]
