@@ -14,7 +14,7 @@ Use Atlassian Rovo MCP only. Follow the agent's approval boundaries.
 - Project/component: `AM` / `Backend`
 - Points: `customfield_10004`; criteria: `customfield_13007`
 
-User choices or newer verified data override defaults.
+User choices or newer verified data override defaults. Refinement is always backend-focused, so no changes for the frontend will be required.
 
 ## Tool discipline
 
