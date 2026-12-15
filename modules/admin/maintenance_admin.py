@@ -1,13 +1,14 @@
 from django.contrib import admin
 from django.db import models
-from django.utils import timezone
 
+from modules.admin.forms.maintenance_form import MaintenanceForm
 from modules.admin.widgets import MinuteDateTimeWidget
 from modules.models import Maintenance
 from modules.services.notification import MaintenanceNotificationService
 
 
 class MaintenanceAdmin(admin.ModelAdmin):
+    form = MaintenanceForm
     formfield_overrides = {
         models.DateTimeField: {"widget": MinuteDateTimeWidget},
     }
@@ -65,7 +66,7 @@ class MaintenanceAdmin(admin.ModelAdmin):
             )
         if obj and obj.module_id:
             readonly_fields.append("module")
-        if obj and self._notification_is_locked(obj):
+        if obj and obj.notification_is_locked:
             readonly_fields.extend(
                 (
                     "module",
@@ -81,13 +82,8 @@ class MaintenanceAdmin(admin.ModelAdmin):
         notification_locked = False
         if change:
             previous = Maintenance.objects.select_related("module").get(pk=obj.pk)
-            # The module is immutable after creation, including outside the admin form.
-            obj.module_id = previous.module_id
-            notification_locked = self._notification_is_locked(previous)
-            if notification_locked:
-                obj.notification_center_at = previous.notification_center_at
-                obj.notification_title = previous.notification_title
-                obj.notification_body = previous.notification_body
+            obj.validate_update(previous)
+            notification_locked = previous.notification_is_locked
 
         super().save_model(request, obj, form, change)
         service = MaintenanceNotificationService(obj.module.slug)
@@ -106,14 +102,6 @@ class MaintenanceAdmin(admin.ModelAdmin):
             )
             if maintenance_created or notification_changed or not_scheduled:
                 service.send(obj)
-
-    @staticmethod
-    def _notification_is_locked(maintenance: Maintenance) -> bool:
-        return bool(
-            maintenance.notification_center_at
-            and maintenance.notification_center_at
-            <= timezone.now() + timezone.timedelta(minutes=1)
-        )
 
     def delete_model(self, request, obj):
         MaintenanceNotificationService(obj.module.slug).delete_maintenance_notification(

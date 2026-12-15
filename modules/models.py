@@ -132,6 +132,32 @@ class Maintenance(models.Model):
         help_text="Geeft aan of dit onderhoudsrecord is verwijderd en/of onderhoud niet meer actief is.",
     )
 
+    @property
+    def notification_is_locked(self):
+        return bool(
+            self.notification_center_at
+            and self.notification_center_at
+            <= timezone.now() + timezone.timedelta(minutes=1)
+        )
+
+    def validate_update(self, previous):
+        errors = []
+        if self.module_id != previous.module_id:
+            errors.append("De module kan na het aanmaken niet worden gewijzigd.")
+        if previous.notification_is_locked and any(
+            getattr(self, field) != getattr(previous, field)
+            for field in (
+                "notification_center_at",
+                "notification_title",
+                "notification_body",
+            )
+        ):
+            errors.append(
+                "De notificatie kan vanaf een minuut voor verzending niet worden gewijzigd."
+            )
+        if errors:
+            raise ValidationError(errors)
+
     def clean(self):
         super().clean()
 

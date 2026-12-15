@@ -4,7 +4,9 @@ from unittest.mock import patch
 from django.contrib import admin
 from django.contrib.admin.widgets import BaseAdminDateWidget
 from django.contrib.auth.models import User
-from django.test import RequestFactory, TestCase
+from django.core.exceptions import ValidationError
+from django.test import RequestFactory, TestCase, override_settings
+from django.urls import reverse
 from django.utils import timezone
 from freezegun import freeze_time
 from model_bakery import baker
@@ -15,6 +17,14 @@ from modules.services.notification import NotificationService
 from notification.models.notification_models import Device, ScheduledNotification
 
 
+@override_settings(
+    STORAGES={
+        "default": {"BACKEND": "django.core.files.storage.InMemoryStorage"},
+        "staticfiles": {
+            "BACKEND": "django.contrib.staticfiles.storage.StaticFilesStorage"
+        },
+    }
+)
 class TestMaintenanceAdmin(TestCase):
     databases = {"default", "notification"}
 
@@ -134,7 +144,10 @@ class TestMaintenanceAdmin(TestCase):
         scheduled = ScheduledNotification.objects.get()
         original_module_id = maintenance.module_id
         maintenance.module = baker.make(Module, slug="parking")
-        self.save_maintenance(maintenance)
+        with self.assertRaisesMessage(
+            ValidationError, "De module kan na het aanmaken niet worden gewijzigd."
+        ):
+            self.save_maintenance(maintenance)
         maintenance.refresh_from_db()
         scheduled.refresh_from_db()
         self.assertEqual(maintenance.module_id, original_module_id)
@@ -242,10 +255,6 @@ class TestMaintenanceAdmin(TestCase):
             self.assertIn("notification_title", readonly)
             self.assertIn("notification_body", readonly)
             self.assertNotIn("app_reason", readonly)
-            maintenance.module = baker.make(Module, slug="parking")
-            maintenance.notification_center_at += timedelta(days=2)
-            maintenance.notification_title = "Gewijzigde titel"
-            maintenance.notification_body = "Gewijzigde aankondiging"
             maintenance.app_reason = "Gewijzigde reden"
             self.save_maintenance(maintenance)
             maintenance.refresh_from_db()
@@ -255,6 +264,116 @@ class TestMaintenanceAdmin(TestCase):
             self.assertEqual(maintenance.notification_title, "Gepland onderhoud")
             self.assertEqual(maintenance.notification_body, "Onderhoud")
             self.assertFalse(ScheduledNotification.objects.exists())
+
+    def test_admin_rejects_changes_to_readonly_fields(self):
+        maintenance = baker.make(
+            Maintenance,
+            notification_center_at=self.future_date,
+            notification_body="Onderhoud",
+        )
+        self.save_maintenance(maintenance)
+        self.client.force_login(self.user)
+        url = reverse("admin:modules_maintenance_change", args=[maintenance.pk])
+        other_module = baker.make(Module)
+        cases = [
+            (
+                {"module": other_module.pk},
+                "De module kan na het aanmaken niet worden gewijzigd.",
+            ),
+            (
+                {"notification_title": "Gewijzigde titel"},
+                "De notificatie kan vanaf een minuut voor verzending niet worden gewijzigd.",
+            ),
+            (
+                {"notification_body": "Gewijzigd bericht"},
+                "De notificatie kan vanaf een minuut voor verzending niet worden gewijzigd.",
+            ),
+            (
+                {
+                    "notification_center_at_0": "",
+                    "notification_center_at_1": "",
+                },
+                "De notificatie kan vanaf een minuut voor verzending niet worden gewijzigd.",
+            ),
+            (
+                {
+                    "notification_center_at_0": (
+                        self.future_date + timedelta(days=1)
+                    ).strftime("%Y-%m-%d"),
+                    "notification_center_at_1": self.future_date.strftime("%H:%M"),
+                },
+                "De notificatie kan vanaf een minuut voor verzending niet worden gewijzigd.",
+            ),
+        ]
+        with freeze_time(self.future_date - timedelta(seconds=30)):
+            for changes, message in cases:
+                with self.subTest(changes=changes):
+                    response = self.client.post(
+                        url,
+                        {
+                            "button_label": maintenance.button_label,
+                            "app_reason": "Must not be saved",
+                            **changes,
+                        },
+                    )
+                    self.assertEqual(response.status_code, 200)
+                    form = response.context["adminform"].form
+                    self.assertIn(message, form.non_field_errors())
+                    maintenance.refresh_from_db()
+                    self.assertNotEqual(maintenance.app_reason, "Must not be saved")
+                    self.assertEqual(
+                        ScheduledNotification.objects.get().body, "Onderhoud"
+                    )
+
+    def test_stale_admin_form_allows_unchanged_locked_notification(self):
+        maintenance = baker.make(
+            Maintenance,
+            notification_center_at=self.future_date,
+            notification_body="Onderhoud",
+        )
+        self.save_maintenance(maintenance)
+        self.client.force_login(self.user)
+        url = reverse("admin:modules_maintenance_change", args=[maintenance.pk])
+        response = self.client.get(url)
+        self.assertIn(
+            "notification_center_at", response.context["adminform"].form.fields
+        )
+
+        with freeze_time(self.future_date - timedelta(seconds=30)):
+            response = self.client.post(
+                url,
+                {
+                    "module": maintenance.module_id,
+                    "notification_center_at_0": self.future_date.strftime("%Y-%m-%d"),
+                    "notification_center_at_1": self.future_date.strftime("%H:%M"),
+                    "notification_title": maintenance.notification_title,
+                    "notification_body": maintenance.notification_body,
+                    "button_label": maintenance.button_label,
+                    "app_reason": "Updated reason",
+                },
+            )
+        self.assertEqual(response.status_code, 302)
+        maintenance.refresh_from_db()
+        self.assertEqual(maintenance.app_reason, "Updated reason")
+        self.assertEqual(ScheduledNotification.objects.count(), 1)
+
+    def test_save_rejects_locked_notification_changes(self):
+        maintenance = baker.make(
+            Maintenance,
+            notification_center_at=self.future_date,
+            notification_body="Onderhoud",
+        )
+        self.save_maintenance(maintenance)
+        with freeze_time(self.future_date - timedelta(seconds=30)):
+            maintenance.notification_body = "Changed"
+            with self.assertRaisesMessage(
+                ValidationError,
+                "De notificatie kan vanaf een minuut voor verzending niet worden gewijzigd.",
+            ):
+                self.save_maintenance(maintenance)
+        maintenance.refresh_from_db()
+        self.assertEqual(maintenance.notification_body, "Onderhoud")
+        self.assertEqual(ScheduledNotification.objects.get().body, "Onderhoud")
 
     def test_notification_fields_lock_one_minute_before_delivery(self):
         maintenance = baker.make(
