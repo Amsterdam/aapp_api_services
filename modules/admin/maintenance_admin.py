@@ -94,10 +94,9 @@ class MaintenanceAdmin(admin.ModelAdmin):
         if obj.is_deleted or obj.notification_center_at is None:
             service.delete_maintenance_notification(obj)
         elif not notification_locked:
-            notification_changed = (
-                previous is None
-                or previous.module_id != obj.module_id
-                or previous.notification_center_at != obj.notification_center_at
+            maintenance_created = not change
+            notification_changed = previous is not None and (
+                previous.notification_center_at != obj.notification_center_at
                 or previous.notification_body != obj.notification_body
                 or previous.notification_title != obj.notification_title
             )
@@ -105,7 +104,7 @@ class MaintenanceAdmin(admin.ModelAdmin):
                 service.get_scheduled_notification(service._create_identifier(obj.pk))
                 is None
             )
-            if notification_changed or not_scheduled:
+            if maintenance_created or notification_changed or not_scheduled:
                 service.send(obj)
 
     @staticmethod
