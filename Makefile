@@ -1,4 +1,4 @@
-.PHONY: deploy requirements configure-tests
+.PHONY: deploy requirements configure-tests bruno-sync
 
 ALL_SERVICES = bridge city_pass construction_work news contact image modules notification waste survey
 
@@ -183,3 +183,27 @@ shell: check-service
 superuser:
 	# Create a superuser for the Django app
 	$(manage) createsuperuser --username jeroen --email app@amsterdam.nl
+
+bruno-sync: spectacular
+	# Merge schema changes into maintained collections without replacing local values.
+	@case "$(SERVICE_NAME)" in \
+		bridge) collection_name="Bridge API" ;; \
+		city_pass) collection_name="City Pass API" ;; \
+		construction_work) collection_name="Construction Work API" ;; \
+		news) collection_name="News API" ;; \
+		contact) collection_name="Contact API" ;; \
+		image) collection_name="Image API" ;; \
+		modules) collection_name="Modules API" ;; \
+		notification) collection_name="Notifications API" ;; \
+		waste) collection_name="Waste API" ;; \
+		survey) collection_name="Vragenlijsten API" ;; \
+		*) echo "ERROR: Unsupported SERVICE_NAME: $(SERVICE_NAME)"; exit 1 ;; \
+	esac; \
+	temp_dir=$$(mktemp -d) || exit $$?; \
+	trap 'rm -rf -- "$$temp_dir"' EXIT; \
+	bru import openapi -s "$(SERVICE_NAME)/openapi-schema.yaml" -o "$$temp_dir" -n "$$collection_name" --collection-format opencollection && \
+	$(run) -T --no-deps --user "$$(id -u):$$(id -g)" \
+		-v "$$temp_dir:/bruno-generated:ro" \
+		-v "$(CURDIR)/.bruno-workspace:/bruno-workspace" \
+		lint python -m core.utils.bruno_sync \
+		"/bruno-generated/$$collection_name" "/bruno-workspace/collections/$$collection_name"
