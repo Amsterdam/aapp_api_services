@@ -12,7 +12,7 @@ query NewsArticles($paragraphId: Int!, $page: Int!) {
             id
             name
           }
-          summaryShort
+          summaryIntroductory
           title
           changedDate
           publicationDate

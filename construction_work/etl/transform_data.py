@@ -218,7 +218,7 @@ def _transform_article(
     return {
         "id": article.get("id"),
         "title": article.get("title"),
-        "intro": article.get("summaryShort"),
+        "intro": article.get("summaryIntroductory"),
         "body": make_source_urls_absolute(body),
         "type": article_type,
         "url": article.get("path"),
