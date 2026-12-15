@@ -16,6 +16,7 @@ description: Learn from closing conversations; improve shared instructions and c
 
 - Follow [AGENTS.md](/AGENTS.md) and role authority. Apply small evidenced clarifications only where authorized; otherwise propose them. Read current instructions and preserve user edits.
 - Put shared conventions in [AGENTS.md](/AGENTS.md), procedures in [skills](/.agents/skills/), and role/approach/handoff rules in [agents](/.agents/agents/). Amend the existing owner without duplication; change descriptions only for discoverability.
+- For each reusable lesson, inspect the existing `AGENTS.md`, skill, and agent definitions that govern the behavior. Retrospective work authorizes small, evidence-backed instruction updates in the best existing owner; do not wait for a separate request. If no instruction change is warranted, state why. For changes that affect authority, tools/permissions, approvals, scope, complexity routing, repair budgets, business rules, or validation requirements, obtain human approval and record the precise proposal instead of editing.
 - Authority, tools/permissions, approvals, scope, complexity routing, repair budgets, business rules, or validation changes need human approval. Never weaken checks, expand your authority, or edit product code, dependencies, credentials, or private runtime instructions.
 
 ## Validate and commit
