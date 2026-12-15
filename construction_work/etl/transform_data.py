@@ -112,6 +112,8 @@ def _transform_project(
                 if section_type == "contact":
                     section_contacts, body = _transform_contact_content(body)
                     contacts.extend(section_contacts)
+                if body is None:
+                    continue
                 section = {
                     "body": make_source_urls_absolute(body),
                     "links": (
@@ -293,7 +295,7 @@ def _links(items: Any) -> list[dict[str, str]]:
     return links
 
 
-def _transform_contact_content(body: str) -> tuple[list[dict[str, Any]], str]:
+def _transform_contact_content(body: str) -> tuple[list[dict[str, Any]], str | None]:
     """Extract contact paragraphs and leave non-contact content in the section."""
     soup = BeautifulSoup(body, "html.parser")
     for heading in soup.find_all(["h1", "h2", "h3", "h4", "h5", "h6"]):
@@ -358,8 +360,12 @@ def _transform_contact_content(body: str) -> tuple[list[dict[str, Any]], str]:
         )
         paragraph.decompose()
 
+    for wrapper in reversed(soup.find_all("div")):
+        if not wrapper.get_text(strip=True) and not wrapper.find(True):
+            wrapper.decompose()
+
     remaining_body = "".join(str(element) for element in soup.contents).strip()
-    return contacts, remaining_body
+    return contacts, remaining_body or None
 
 
 def _transform_timeline_item(item: Mapping[str, Any]) -> dict[str, Any]:

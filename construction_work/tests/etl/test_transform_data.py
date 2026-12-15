@@ -252,7 +252,7 @@ class TransformDataTestCase(SimpleTestCase):
         contacts, remaining_body = _transform_contact_content(block["content"])
 
         self.assertEqual(len(contacts), 3)
-        self.assertEqual(remaining_body, "")
+        self.assertIsNone(remaining_body)
         self.assertTrue(all("id" not in contact for contact in contacts))
         self.assertEqual(contacts[0]["name"], "Voornaam Achternaam")
         self.assertEqual(contacts[0]["email"], "project.osdorpplein@amsterdam.nl")
@@ -272,6 +272,29 @@ class TransformDataTestCase(SimpleTestCase):
             contacts[2]["extra"],
             "Voor vragen over het winkelgebied, of als u wilt meedenken",
         )
+
+    def test_transform_contact_content_leaves_no_empty_div(self):
+        body = (
+            '<div class="dds-prose"><h2>Contact</h2><p>'
+            '<a href="mailto:some-email@amsterdam.nl">'
+            "some-email@amsterdam.nl</a></p></div>"
+        )
+        contacts, remaining_body = _transform_contact_content(body)
+
+        self.assertEqual(len(contacts), 1)
+        self.assertIsNone(remaining_body)
+
+    def test_contact_content_preserves_text_and_media(self):
+        for body in (
+            "Contact us for more information",
+            "<div>Contact us for more information</div>",
+            '<div><img src="/contact.jpg"/></div>',
+        ):
+            with self.subTest(body=body):
+                contacts, remaining_body = _transform_contact_content(body)
+
+                self.assertEqual(contacts, [])
+                self.assertEqual(remaining_body, body)
 
     def test_contact_section_keeps_intro_separate_from_contact_details(self):
         project = {
