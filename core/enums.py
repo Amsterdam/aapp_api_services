@@ -35,6 +35,15 @@ class Module(ChoicesEnum):
 
 
 class NotificationTypeClass(NamedTuple):
+    """
+    The information about the notification type used in the app. This 'visibility' field indicates how the notification is presented to the user.
+
+    The possible values for 'visibility' are:
+    - "visible": The notification is shown with a toggle in the list.
+    - "invisible": The notification is not visible in the list.
+    - "deeplink": The notification contains a link to a specific page in the app.
+    """
+
     module: Module
     name: str
     description: str

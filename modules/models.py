@@ -7,9 +7,14 @@ from django.contrib.postgres.fields import ArrayField
 from django.db import models, transaction
 from django.db.models import ForeignKey
 from django.forms import ValidationError
+from django.utils import timezone
 
 from core.validators import AappDeeplinkValidator
 from modules.icons import ModuleIconPath
+
+
+class MaintenanceUpdateError(ValidationError):
+    pass
 
 
 class Module(models.Model):
@@ -73,9 +78,29 @@ class Module(models.Model):
 
 
 class Maintenance(models.Model):
+    NOTIFICATION_FIELDS = (
+        "notification_center_at",
+        "notification_title",
+        "notification_body",
+    )
+
     class Meta:
         verbose_name = "Onderhoud"
         verbose_name_plural = "Onderhoud"
+        constraints = [
+            models.CheckConstraint(
+                condition=models.Q(notification_center_at__isnull=True)
+                | (~models.Q(notification_body="") & ~models.Q(notification_title="")),
+                name="maintenance_notification_requires_content",
+                violation_error_message="Vul een titel en bericht in bij een aankondigingsdatum.",
+            ),
+            models.CheckConstraint(
+                condition=models.Q(module_alert_at__isnull=True)
+                | (~models.Q(module_alert_body="") & ~models.Q(module_alert_title="")),
+                name="maintenance_alert_requires_content",
+                violation_error_message="Vul een titel en bericht in bij een modulemeldingsdatum.",
+            ),
+        ]
 
     module = models.ForeignKey(Module, on_delete=models.PROTECT)
     notification_center_at = models.DateTimeField(
@@ -131,28 +156,47 @@ class Maintenance(models.Model):
         help_text="Geeft aan of dit onderhoudsrecord is verwijderd en/of onderhoud niet meer actief is.",
     )
 
+    @property
+    def notification_is_locked(self):
+        return bool(
+            self.notification_center_at
+            and self.notification_center_at
+            <= timezone.now() + timezone.timedelta(minutes=1)
+        )
+
+    def notification_changed(self, previous):
+        return previous is None or any(
+            getattr(self, field) != getattr(previous, field)
+            for field in self.NOTIFICATION_FIELDS
+        )
+
+    def validate_update(self, previous=None):
+        if previous and self.module_id != previous.module_id:
+            raise MaintenanceUpdateError(
+                "De module kan na het aanmaken niet worden gewijzigd."
+            )
+        if (
+            previous
+            and previous.notification_is_locked
+            and self.notification_changed(previous)
+        ):
+            raise MaintenanceUpdateError(
+                "De notificatie kan vanaf een minuut voor verzending niet worden gewijzigd."
+            )
+        if self.notification_is_locked and (
+            previous is None
+            or self.notification_center_at != previous.notification_center_at
+        ):
+            raise MaintenanceUpdateError(
+                {
+                    "notification_center_at": "Kies een notificatiedatum die meer dan een minuut in de toekomst ligt."
+                }
+            )
+
     def clean(self):
         super().clean()
-
-        errors = {}
-        if self.notification_center_at and not (self.notification_body or "").strip():
-            errors["notification_body"] = (
-                "Vul een bericht in als een aankondigingsdatum is ingesteld."
-            )
-        if self.notification_center_at and not (self.notification_title or "").strip():
-            errors["notification_title"] = (
-                "Vul een titel in als een aankondigingsdatum is ingesteld."
-            )
-        if self.module_alert_at and not (self.module_alert_body or "").strip():
-            errors["module_alert_body"] = (
-                "Vul een modulemelding in als een datum voor de modulemelding is ingesteld."
-            )
-        if self.module_alert_at and not (self.module_alert_title or "").strip():
-            errors["module_alert_title"] = (
-                "Vul een titel in als een datum voor de modulemelding is ingesteld."
-            )
-        if errors:
-            raise ValidationError(errors)
+        previous = None if self._state.adding else type(self).objects.get(pk=self.pk)
+        self.validate_update(previous)
 
 
 class ModuleVersion(models.Model):

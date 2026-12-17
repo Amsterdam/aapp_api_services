@@ -45,3 +45,9 @@ If there are multiple (for the example below 2) active maintenance records for t
 - If the module is not offline, but the two maintenance records both have a module alert date in the past: show both alerts.
 - If one of the active maintenance records has a offline date in the past, the module will be offline
 - If both of the active maintenance records have an offline date in the past, one is selected without additional prioritization.
+
+- Announcements go to all registered devices in the notification center, without push notifications.
+- Until one minute before delivery, editing announcement details updates the schedule; clearing the date or deleting maintenance cancels it, including bulk deletion.
+- From that cutoff onward, the announcement's date, title and message cannot change. The module cannot change after creation. Invalid edits show validation errors, including stale forms and edits crossing the cutoff while saving; rejected edits are not saved.
+- Other maintenance details remain editable without resending the announcement or changing its recipients. Missing schedules are restored only before the cutoff.
+- New or changed announcement dates must be more than one minute ahead when saving. A scheduled announcement or alert requires a title and body containing non-whitespace text.

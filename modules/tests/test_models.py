@@ -1,10 +1,11 @@
 from datetime import timedelta
 
 from django.core.exceptions import ValidationError
-from django.db import IntegrityError
+from django.db import IntegrityError, transaction
 from django.db.models.deletion import ProtectedError
 from django.test import TestCase
 from django.utils import timezone
+from freezegun import freeze_time
 from model_bakery import baker
 
 from modules.models import (
@@ -32,6 +33,28 @@ class TestMaintenanceModel(TestCase):
             "module_alert_title": "Maintenance notice",
         }
 
+    def test_new_and_changed_notification_dates_must_be_more_than_a_minute_ahead(self):
+        with freeze_time("2026-12-15 12:00:00"):
+            values = {
+                "module": self.module,
+                **self.content,
+                "notification_center_at": timezone.now() + timedelta(days=1),
+            }
+            maintenances = (
+                baker.prepare(Maintenance, **values),
+                baker.make(Maintenance, **values),
+            )
+            for maintenance in maintenances:
+                for seconds in (-3600, 0, 30, 60, 61):
+                    with self.subTest(seconds=seconds, maintenance=maintenance.pk):
+                        maintenance.notification_center_at = timezone.now() + timedelta(
+                            seconds=seconds
+                        )
+                        if seconds <= 60:
+                            self.assertRaises(ValidationError, maintenance.full_clean)
+                        else:
+                            maintenance.full_clean()
+
     def test_persists_all_fields_and_protects_linked_module(self):
         now = timezone.now()
         values = {
@@ -52,27 +75,34 @@ class TestMaintenanceModel(TestCase):
         with self.assertRaises(ProtectedError):
             self.module.delete()
 
-    def test_scheduled_messages_require_nonblank_text(self):
+    def test_scheduled_messages_require_nonempty_text(self):
+        future_date = timezone.now() + timedelta(days=1)
         for date_field, text_field in (
             ("notification_center_at", "notification_body"),
             ("notification_center_at", "notification_title"),
             ("module_alert_at", "module_alert_body"),
             ("module_alert_at", "module_alert_title"),
         ):
-            for text in ("", "   "):
+            for text in ("", "   ", " \t\n", "\u001c", "\u00a0", "\u2003", "\u202f"):
                 with self.subTest(date_field=date_field, text=text):
                     values = {
                         **self.content,
-                        "notification_center_at": timezone.now(),
-                        "module_alert_at": timezone.now(),
+                        "notification_center_at": future_date,
+                        "module_alert_at": future_date,
                         text_field: text,
                     }
                     maintenance = baker.prepare(
                         Maintenance, module=self.module, **values
                     )
-                    with self.assertRaises(ValidationError) as error:
+                    if text:
                         maintenance.full_clean()
-                    self.assertEqual(set(error.exception.message_dict), {text_field})
+                        maintenance.save()
+                    else:
+                        with self.assertRaises(ValidationError) as error:
+                            maintenance.full_clean()
+                        self.assertEqual(set(error.exception.message_dict), {"__all__"})
+                        with self.assertRaises(IntegrityError), transaction.atomic():
+                            maintenance.save()
 
     def test_module_can_have_multiple_records(self):
         records = baker.make(
