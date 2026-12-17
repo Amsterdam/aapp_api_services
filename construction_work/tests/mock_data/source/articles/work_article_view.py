@@ -11,7 +11,7 @@ MOCK_RESPONSE = {
                         {"id": 1143, "name": "Werkzaamheden Cornelis Lelylaan"},
                         {"id": 374, "name": "Wegwerkzaamheden"},
                     ],
-                    "summaryShort": "Test wegwerkzaamheden Nieuw-West app",
+                    "summaryIntroductory": "Test wegwerkzaamheden Nieuw-West app",
                     "title": "[beheer] Test wegwerkzaamheden Nieuw-West app",
                     "changedDate": "2026-10-27T10:39:31",
                     "path": "https://website.nl/beheer-test-wegwerkzaamheden-nieuw-west-app",

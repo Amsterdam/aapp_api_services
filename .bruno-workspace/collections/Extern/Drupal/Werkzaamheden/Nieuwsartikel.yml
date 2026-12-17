@@ -1,0 +1,59 @@
+info:
+  name: Nieuwsartikel
+  type: graphql
+  seq: 6
+
+graphql:
+  method: POST
+  url: "{{DrupalBaseUrl}}"
+  body:
+    query: |-
+      query NewsArticle($nodeId: Int!) {
+        nodeByID(id: $nodeId) {
+                  ... on News {
+                id
+                tag {
+                  id
+                  name
+                }
+                summaryIntroductory
+                title
+                changedDate
+                publicationDate
+                path
+                content {
+                  ... on ParagraphGrid {
+                    id
+                    rows {
+                      content {
+                        ... on ParagraphDdsRichText {
+                          id
+                          content
+                        }
+                      }
+                    }
+                  }
+                }
+                image {
+                  ... on Image {
+                    id
+                    src
+                    alt
+                    description
+                  }
+                }
+              }
+        }
+      }
+    variables: |-
+      {
+        "nodeId": 18802
+      }
+  auth: inherit
+
+settings:
+  encodeUrl: true
+  timeout: 0
+  followRedirects: true
+  maxRedirects: 5
+  forwardAuthorizationHeader: false

@@ -10,7 +10,7 @@ MOCK_RESPONSE_79631 = {
                         {"id": 169, "name": "Informatie"},
                         {"id": 430, "name": "Bouwprojecten"},
                     ],
-                    "summaryShort": "We hebben regels gemaakt voor bodemenergie in Centrumgebied Osdorp. Deze regels gelden alleen voor dit gebied.",
+                    "summaryIntroductory": "We hebben regels gemaakt voor bodemenergie in Centrumgebied Osdorp. Deze regels gelden alleen voor dit gebied.",
                     "title": "Regels voor bodemenergie in Centrumgebied Osdorp vastgesteld",
                     "changedDate": "2026-10-15T10:54:06",
                     "publicationDate": "2026-08-05T14:00:00",

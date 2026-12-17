@@ -1,7 +1,7 @@
 info:
-  name: Projects with details
+  name: Projecten met details
   type: graphql
-  seq: 6
+  seq: 4
 
 graphql:
   method: POST
