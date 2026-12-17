@@ -15,8 +15,9 @@ from waste.services.waste_device_update import WasteDeviceUpdateService
 logger = logging.getLogger(__name__)
 
 waste_device_service = WasteDeviceService()
+waste_device_update_service = WasteDeviceUpdateService()
 
-BATCH_SIZE = 10
+BATCH_SIZE = 100
 
 
 class Command(BaseCommand):
@@ -73,7 +74,7 @@ class Command(BaseCommand):
         }
 
         try:
-            records_by_bag = WasteDeviceUpdateService().get_validated_data_for_bag_ids(
+            records_by_bag = waste_device_update_service.get_validated_data_for_bag_ids(
                 valid_bag_ids, records_by_bag
             )
         except WasteGuideException, ValidationError:
@@ -99,7 +100,7 @@ class Command(BaseCommand):
 
             # Apply updates
             try:
-                updated = WasteDeviceService().update_rows_by_bag_nummeraanduiding_id(
+                updated = waste_device_service.update_rows_by_bag_nummeraanduiding_id(
                     bag_id, updates
                 )
             except DatabaseError:
