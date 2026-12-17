@@ -146,6 +146,10 @@ news_run_etl: check-service
 	# Load mock data for the survey service
 	$(manage) runnewsetl
 
+update_waste_devices: check-service
+	# Update waste devices
+	$(manage) updatewastedevices
+
 spectacular: check-service
     # Generate OpenAPI schema
 	$(manage) spectacular --file /app/${SERVICE_NAME}/openapi-schema.yaml

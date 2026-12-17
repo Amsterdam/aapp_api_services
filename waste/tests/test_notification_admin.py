@@ -4,7 +4,8 @@ from django.conf import settings
 from django.contrib import admin
 from django.contrib.admin.widgets import BaseAdminDateWidget
 from django.contrib.auth.models import Group, User
-from django.test import RequestFactory, TestCase
+from django.test import RequestFactory, TestCase, override_settings
+from django.urls import NoReverseMatch, reverse
 from django.utils import timezone
 from model_bakery import baker
 
@@ -18,6 +19,9 @@ class TestNotificationAdmin(TestCase):
 
     def setUp(self):
         self.user = baker.make(User, username="mockuser")
+        self.user.is_staff = True
+        self.user.is_superuser = True
+        self.user.save(update_fields=["is_staff", "is_superuser"])
         group = Group.objects.create(
             name=f"{settings.ENVIRONMENT_SLUG}-waste-notification-publisher"
         )
@@ -147,3 +151,37 @@ class TestNotificationAdmin(TestCase):
             self.notification_service.get_scheduled_notification(identifier)
         )
         self.assertFalse(ManualNotification.objects.filter(pk=notification.pk).exists())
+
+    @override_settings(
+        STORAGES={
+            "default": {"BACKEND": "django.core.files.storage.InMemoryStorage"},
+            "staticfiles": {
+                "BACKEND": "django.contrib.staticfiles.storage.StaticFilesStorage"
+            },
+        }
+    )
+    def test_admin_pages_do_not_show_obsolete_route_update_flow(self):
+        self.client.force_login(self.user)
+        notification = baker.make(ManualNotification, created_by=self.user)
+        paths = (
+            reverse("admin:waste_manualnotification_add"),
+            reverse("admin:waste_manualnotification_changelist"),
+            reverse("admin:waste_manualnotification_change", args=[notification.pk]),
+            reverse("admin:notification_confirm_send", args=[notification.pk]),
+        )
+        for path in paths:
+            response = self.client.get(path)
+            self.assertEqual(response.status_code, 200)
+            self.assertNotContains(response, "Update routename data starten")
+            self.assertNotContains(response, "Voorbereiding notificatie")
+            self.assertNotContains(response, "route_update_state")
+
+    def test_obsolete_update_route_is_not_registered_or_executable(self):
+        with self.assertRaises(NoReverseMatch):
+            reverse("admin:notification_update_routename_data")
+
+        self.client.force_login(self.user)
+        response = self.client.get(
+            "/admin/waste/manualnotification/update-routename-data/"
+        )
+        self.assertEqual(response.status_code, 404)

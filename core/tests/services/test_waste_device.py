@@ -179,31 +179,3 @@ class TestWasteDeviceService(ResponsesActivatedAPITestCase):
         self.assertEqual(instance.device_id, "device_instance")
         self.assertEqual(instance.bag_nummeraanduiding_id, "bag-1")
         self.assertEqual(instance.updated_at, updated_at)
-
-    def test_rows_helper_methods(self):
-        """Return correct totals and latest route update timestamps from helper methods."""
-        self._create_device("row_device_1")
-        self._create_device("row_device_2")
-        self._create_device("row_device_3")
-        now = timezone.now()
-
-        baker.make(
-            WasteDevice,
-            device_id="row_device_1",
-            routes_updated_at=None,
-        )
-        baker.make(
-            WasteDevice,
-            device_id="row_device_2",
-            routes_updated_at=now - datetime.timedelta(days=1),
-        )
-        baker.make(
-            WasteDevice,
-            device_id="row_device_3",
-            routes_updated_at=now,
-        )
-
-        self.assertEqual(self.service.get_total_rows(), 3)
-        self.assertEqual(self.service.get_rowcount_without_route_updated_at(), 1)
-        self.assertEqual(self.service.get_rows_without_route_updated_at().count(), 1)
-        self.assertEqual(self.service.get_latest_route_updated_at(), now)
