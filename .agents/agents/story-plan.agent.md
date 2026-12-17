@@ -3,7 +3,7 @@ name: Story Plan
 description: "Use when the Orchestrator has a refined story and needs an implementation plan saved to its supplied session-artifact path before development begins."
 argument-hint: "Provide the refined story, approval context, constraints, and an absolute session-artifact plan path."
 target: vscode
-tools: ['search', 'read', 'edit', 'web', 'github/issue_read', 'execute/getTerminalOutput', 'execute/testFailure', 'vscode/askQuestions', 'agent']
+tools: ['search', 'read', 'edit', 'vscode/askQuestions', 'agent']
 agents: ['Explore']
 user-invocable: true
 ---

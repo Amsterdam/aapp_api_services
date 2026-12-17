@@ -97,7 +97,8 @@ def setup_opentelemetry():
         "requests": {"enabled": True},
         "urllib": {"enabled": True},
         "urllib3": {"enabled": True},
-        # "httpx": {"enabled": True},  # Doesn't work via configure_azure_monitor
+        # HTTPX is instrumented explicitly below, not by Azure Monitor as well.
+        "httpx": {"enabled": False},
     }
     configure_azure_monitor(
         connection_string=settings.APPLICATIONINSIGHTS_CONNECTION_STRING,

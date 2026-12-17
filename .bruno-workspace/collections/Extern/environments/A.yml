@@ -2,8 +2,13 @@ name: A
 variables:
   - name: DrupalBaseUrl
     value: https://www.amsterdam.nl/graphql
+    description: ""
   - name: DrupalBasicAuthUsername
     value: amsterdam
+    description: ""
+  - name: NRG_base_url
+    value: https://amsboatapp-acc.nrganext.nl/api
+    description: ""
   - secret: true
     name: MIJN_AMS_API_KEY
   - secret: true

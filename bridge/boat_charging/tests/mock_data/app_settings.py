@@ -1,15 +1,15 @@
 MOCK_RESPONSE = [
-    {"id": 1, "name": "PreAuthorizationAmount", "value": "45"},
-    {"id": 2, "name": "SessionCleanupEnabled", "value": "false"},
-    {"id": 3, "name": "SessionExpiryHours", "value": "24"},
-    {"id": 4, "name": "SessionExpiryWarningHours", "value": "2"},
-    {"id": 5, "name": "StandardFine", "value": "1"},
-    {"id": 6, "name": "VatFraction", "value": "1.21"},
+    {"name": "PreAuthorizationAmount", "value": "45"},
+    {"name": "SessionExpiryHours", "value": "20"},
+    {"name": "SessionExpiryWarningHours", "value": "2"},
+    {"name": "SessionExpiryWarningHours", "value": "2"},
+    {"name": "StandardFine", "value": "1"},
+    {"name": "VatFraction", "value": "1.21"},
 ]
 
 MOCK_RESPONSE_MISSING_FIELDS = [
-    {"id": 1, "name": "PreAuthorizationAmount", "value": "45"},
-    {"id": 2, "name": "SessionCleanupEnabled", "value": "true"},
-    {"id": 3, "name": "SessionExpiryHours", "value": "24"},
+    {"name": "PreAuthorizationAmount", "value": "45"},
+    {"name": "SessionCleanupEnabled", "value": "true"},
+    {"name": "SessionExpiryHours", "value": "20"},
     # Missing SessionExpiryWarningHours and StandardFine
 ]

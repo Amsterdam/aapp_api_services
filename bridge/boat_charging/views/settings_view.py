@@ -20,10 +20,6 @@ SETTINGS_MAPPING = {
         "name": "pre_authorization_amount",
         "value_type": float,
     },
-    "SessionCleanupEnabled": {
-        "name": "session_cleanup_enabled",
-        "value_type": bool,
-    },
     "SessionExpiryHours": {
         "name": "session_expiry_hours",
         "value_type": int,

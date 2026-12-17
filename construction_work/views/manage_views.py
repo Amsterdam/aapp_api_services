@@ -214,6 +214,7 @@ class ProjectListForManageView(AutoExtendSchemaMixin, generics.ListAPIView):
         else:
             projects = Project.objects.none()
 
+        projects = projects.filter(active=True)
         projects = projects.prefetch_related(
             Prefetch(
                 "projectmanager_set",

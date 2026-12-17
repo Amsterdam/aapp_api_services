@@ -86,5 +86,19 @@ MOCK_DATA = {
                 "SELECTIE": "TOEGANG",
             },
         },
+        {
+            "id": 291,
+            "type": "Feature",
+            "geometry": {"type": "Point", "coordinates": [4.9007724, 52.3679025]},
+            "properties": {
+                "Soort": "Zorgtoilet",
+                "Prijs_per_gebruik": 0,
+                "Dagen_geopend": "ma - di - wo - do - vr",
+                "Openingstijden": "Geopend tijdens de openingstijden van de Stopera.",
+                "Omschrijving": "Zorgtoilet met tillift en verschoontafel. Dit toilet is geschikt voor mensen die liggende verzorging nodig hebben \/ een ernstige motorische beperking hebben.\r\n\r\nHet zorgtoilet is mede bekend als &#096;Changing Places toilet&#096;.",
+                "Foto": "",
+                "SELECTIE": "ZORG",
+            },
+        },
     ],
 }

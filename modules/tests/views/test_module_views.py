@@ -179,6 +179,8 @@ class TestReleaseDetailView(BasicAPITestCase):
             Maintenance,
             module=self.module_1,
             module_alert_at=now - timedelta(minutes=1),
+            module_alert_title="Cancelled maintenance",
+            module_alert_body="Cancelled announcement",
             module_offline_at=now - timedelta(minutes=1),
             is_deleted=True,
         )
@@ -186,6 +188,8 @@ class TestReleaseDetailView(BasicAPITestCase):
             Maintenance,
             module=self.module_1,
             module_alert_at=now + timedelta(days=1),
+            module_alert_title="Future maintenance",
+            module_alert_body="Future announcement",
         )
 
         response = self.client.get(

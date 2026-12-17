@@ -166,7 +166,7 @@ class TestLoggingUtils(SimpleTestCase):
     @patch("core.utils.logging_utils.DjangoInstrumentor")
     @patch("core.utils.logging_utils.configure_azure_monitor")
     def test_configure_azure_monitor_called(
-        self, mock_configure_azure_monitor, mock_django_instrumentor, _mock_httpx
+        self, mock_configure_azure_monitor, mock_django_instrumentor, mock_httpx
     ):
         setup_opentelemetry()
         mock_configure_azure_monitor.assert_called_once()
@@ -174,9 +174,11 @@ class TestLoggingUtils(SimpleTestCase):
             "instrumentation_options"
         ]
         self.assertFalse(instrumentation_options["django"]["enabled"])
+        self.assertFalse(instrumentation_options["httpx"]["enabled"])
         mock_django_instrumentor.return_value.instrument.assert_called_once_with(
             excluded_urls=r".*/[^/]+/health(?:\?.*)?$"
         )
+        mock_httpx.return_value.instrument.assert_called_once_with()
 
     @override_settings(
         APPLICATIONINSIGHTS_CONNECTION_STRING="test",

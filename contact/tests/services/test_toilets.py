@@ -59,3 +59,21 @@ class ToiletServiceTest(ResponsesActivatedAPITestCase):
         }
         opening_hours = self.service.construct_opening_hours(properties)
         self.assertEqual(opening_hours, None)
+
+    def test_html_unescape_description(self):
+        properties = {
+            "Omschrijving": "Dit toilet is geschikt voor mensen die liggende verzorging nodig hebben \/ een ernstige motorische beperking hebben.\r\n\r\nHet zorgtoilet is mede bekend als &#096;Changing Places toilet&#096;."
+        }
+        custom_properties = self.service.get_custom_properties(properties)
+        self.assertEqual(
+            custom_properties[f"{self.service.properties_prefix}description"],
+            "Dit toilet is geschikt voor mensen die liggende verzorging nodig hebben \/ een ernstige motorische beperking hebben.\r\n\r\nHet zorgtoilet is mede bekend als `Changing Places toilet`.",
+        )
+
+    def test_is_accessible_property(self):
+        for property in ["ZORG", "TOEGANG"]:
+            properties = {"SELECTIE": property}
+            custom_properties = self.service.get_custom_properties(properties)
+            self.assertTrue(
+                custom_properties[f"{self.service.properties_prefix}is_accessible"]
+            )
