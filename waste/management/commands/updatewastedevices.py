@@ -38,7 +38,7 @@ class Command(BaseCommand):
         }
 
         # get all unique bagids
-        bag_ids = waste_device_service.get_unique_bag_nummeraanduiding_ids()
+        bag_ids = list(waste_device_service.get_unique_bag_nummeraanduiding_ids())
         total_devices = waste_device_service.get_total_rows()
 
         result_counter["bag_ids"]["total"] = len(bag_ids)
