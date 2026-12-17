@@ -121,12 +121,11 @@ def test_repeated_params_preserve_values_states_and_are_idempotent(collections):
     assert path.read_bytes() == first_sync
 
 
-def test_adds_requests_and_retains_removed_requests_and_folder_configuration(
+def test_adds_requests_and_deletes_removed_requests_preserving_folder_configuration(
     collections,
 ):
     generated, maintained = collections
     removed = write_yaml(maintained, "old.yml", request("/removed"))
-    removed_before = removed.read_bytes()
     folder = write_yaml(maintained, "api/folder.yml", {"auth": {"token": "{{token}}"}})
     folder_before = folder.read_bytes()
     write_yaml(generated, "api/folder.yml", {"info": {"name": "api"}})
@@ -140,8 +139,73 @@ def test_adds_requests_and_retains_removed_requests_and_folder_configuration(
     assert yaml.safe_load((maintained / "api/new.yml").read_text()) == incoming
     assert (maintained / "health/folder.yml").exists()
     assert folder.read_bytes() == folder_before
-    assert removed.read_bytes() == removed_before
-    assert any("RETAIN request" in report and "old.yml" in report for report in reports)
+    assert not removed.exists()
+    assert any("DELETE request" in report and "old.yml" in report for report in reports)
+
+
+@pytest.mark.parametrize("existing_variable", [False, True])
+def test_suffixed_path_params_become_request_variables(collections, existing_variable):
+    generated, maintained = collections
+    url = "{{baseUrl}}/waste/api/v1/guide/:bag_nummeraanduiding_id.ics"
+    param = {"name": "bag_nummeraanduiding_id", "type": "path", "value": ""}
+    incoming = request(url, params=[param])
+    incoming["examples"] = [{"request": deepcopy(incoming["http"])}]
+    write_yaml(generated, "guide/ics.yml", incoming)
+    old = request(
+        url,
+        params=[
+            {**param, "value": "0363200000286134"},
+            {"name": "download", "type": "query", "value": "true"},
+        ],
+    )
+    variables = [{"name": "other", "value": "keep"}]
+    if existing_variable:
+        variables.append({"name": param["name"], "value": "custom", "disabled": True})
+    old["runtime"] = {"variables": variables}
+    path = write_yaml(maintained, "guide/local.yml", old)
+
+    sync_collections(generated, maintained)
+
+    merged = yaml.safe_load(path.read_text())
+    expected_url = "{{baseUrl}}/waste/api/v1/guide/{{bag_nummeraanduiding_id}}.ics"
+    assert merged["http"]["url"] == expected_url
+    assert merged["http"]["params"] == [old["http"]["params"][1]]
+    assert merged["runtime"]["variables"] == (
+        variables
+        if existing_variable
+        else [*variables, {"name": param["name"], "value": "0363200000286134"}]
+    )
+    example = merged["examples"][0]["request"]
+    assert example["url"] == expected_url
+    assert example["params"] == []
+    assert not (maintained / "guide/ics.yml").exists()
+    first_sync = path.read_bytes()
+    sync_collections(generated, maintained)
+    assert path.read_bytes() == first_sync
+
+
+def test_new_suffixed_request_uses_variables_but_plain_path_params_are_unchanged(
+    collections,
+):
+    generated, maintained = collections
+    incoming = request(
+        "{{baseUrl}}/waste/api/v1/:version/guide/:bag_id.ics",
+        params=[
+            {"name": "version", "type": "path", "value": "current"},
+            {"name": "bag_id", "type": "path", "value": ""},
+        ],
+    )
+    write_yaml(generated, "ics.yml", incoming)
+
+    sync_collections(generated, maintained)
+
+    merged = yaml.safe_load((maintained / "ics.yml").read_text())
+    assert (
+        merged["http"]["url"]
+        == "{{baseUrl}}/waste/api/v1/:version/guide/{{bag_id}}.ics"
+    )
+    assert merged["http"]["params"] == [incoming["http"]["params"][0]]
+    assert merged["runtime"]["variables"] == [{"name": "bag_id", "value": ""}]
 
 
 def test_updates_all_local_variants_of_an_endpoint(collections):
@@ -173,6 +237,7 @@ def test_updates_all_local_variants_of_an_endpoint(collections):
 def test_invalid_input_fails_before_writing_any_files(collections, failure):
     generated, maintained = collections
     original = write_yaml(maintained, "existing.yml", request())
+    write_yaml(maintained, "removed.yml", request("/removed"))
     original_before = original.read_bytes()
     updated = request(params=[{"name": "new", "value": ""}])
     write_yaml(generated, "a-valid.yml", updated)
@@ -210,3 +275,22 @@ def test_invalid_input_fails_before_writing_any_files(collections, failure):
 )
 def test_endpoint_matching_ignores_server_and_path_variable_names(url):
     assert endpoint(request(url)) == ("GET", "/news/api/v1/articles/{}")
+
+
+@pytest.mark.parametrize("variable", [":bag_id", "{bag_id}", "{{bag_id}}"])
+def test_endpoint_matching_preserves_path_suffix(variable):
+    assert endpoint(request(f"{{{{baseUrl}}}}/waste/api/v1/guide/{variable}.ics")) == (
+        "GET",
+        "/waste/api/v1/guide/{}.ics",
+    )
+
+
+def test_empty_generated_collection_does_not_delete_requests(collections):
+    generated, maintained = collections
+    path = write_yaml(maintained, "local.yml", request())
+    before = path.read_bytes()
+
+    with pytest.raises(ValueError, match="No HTTP requests"):
+        sync_collections(generated, maintained)
+
+    assert path.read_bytes() == before

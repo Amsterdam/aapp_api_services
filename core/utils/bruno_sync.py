@@ -24,6 +24,7 @@ def sync_collections(generated: Path, maintained: Path) -> list[str]:
     existing_requests: dict[Endpoint, list[tuple[Path, Document]]] = {}
     reports = []
     updates: dict[Path, Document] = {}
+    deletions: set[Path] = set()
 
     for path, document in incoming.items():
         if "http" in document:
@@ -46,6 +47,7 @@ def sync_collections(generated: Path, maintained: Path) -> list[str]:
         if matches:
             for existing_path, old in matches:
                 merged = merge_request(document, old, reports, str(existing_path))
+                normalize_suffixed_path_params(merged)
                 if merged != old:
                     updates[existing_path] = merged
         else:
@@ -53,13 +55,15 @@ def sync_collections(generated: Path, maintained: Path) -> list[str]:
                 raise ValueError(
                     f"New request would overwrite a different file: {path}"
                 )
-            updates[path] = document
+            added = deepcopy(document)
+            normalize_suffixed_path_params(added)
+            updates[path] = added
             reports.append(f"ADD request: {path}")
 
     for key, matches in existing_requests.items():
         if key not in generated_requests:
             for path, _ in matches:
-                reports.append(f"RETAIN request absent from schema: {path}")
+                deletions.add(path)
 
     # Validate everything before writing, including new folder and collection metadata.
     for path, document in incoming.items():
@@ -89,6 +93,9 @@ def sync_collections(generated: Path, maintained: Path) -> list[str]:
             finally:
                 temporary.unlink(missing_ok=True)
         reports.append(f"WRITE: {path}")
+    for path in sorted(deletions):
+        (maintained / path).unlink()
+        reports.append(f"DELETE request absent from schema: {path}")
     return reports
 
 
@@ -126,8 +133,30 @@ def endpoint(document: Document) -> Endpoint:
         raise ValueError("Request must have a non-empty URL")
     url = re.sub(r"^\{\{[^{}]+\}\}", "", url)
     path = urlsplit(url).path.rstrip("/")
-    path = re.sub(r"\{\{[^{}]+\}\}|\{[^{}]+\}|:[^/]+", "{}", path)
+    path = re.sub(r"\{\{[^{}]+\}\}|\{[^{}]+\}|:[^/.]+", "{}", path)
     return http["method"].upper(), path
+
+
+def normalize_suffixed_path_params(document: Document) -> None:
+    http = document["http"]
+    for param in http.get("params", [])[:]:
+        if param.get("type") != "path":
+            continue
+        name = param["name"]
+        variable = "{{" + name + "}}"
+        pattern = rf"(?::{re.escape(name)}|{re.escape(variable)})(?=\.)"
+        url, replacements = re.subn(pattern, variable, http["url"])
+        if not replacements:
+            continue
+        http["url"] = url
+        http["params"].remove(param)
+        variables = document.setdefault("runtime", {}).setdefault("variables", [])
+        if not any(item["name"] == name for item in variables):
+            variables.append({"name": name, "value": param.get("value", "")})
+
+    for example in document.get("examples", []):
+        if "request" in example:
+            normalize_suffixed_path_params({"http": example["request"]})
 
 
 def merge_request(
@@ -238,7 +267,9 @@ def main() -> None:
         parser.exit(1, f"Bruno sync failed: {error}\n")
     for report in reports:
         print(report)
-    print("Bruno sync complete; local configuration and removed entries retained.")
+    print(
+        "Bruno sync complete; local configuration preserved, removed endpoints deleted."
+    )
 
 
 if __name__ == "__main__":

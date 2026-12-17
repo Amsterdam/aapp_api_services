@@ -189,7 +189,7 @@ superuser:
 	$(manage) createsuperuser --username jeroen --email app@amsterdam.nl
 
 bruno-sync: spectacular
-	# Merge schema changes into maintained collections without replacing local values.
+	# Merge schema changes, preserving local values and deleting removed endpoints.
 	@case "$(SERVICE_NAME)" in \
 		bridge) collection_name="Bridge API" ;; \
 		city_pass) collection_name="City Pass API" ;; \

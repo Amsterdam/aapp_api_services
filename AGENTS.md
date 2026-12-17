@@ -18,6 +18,7 @@
 - Report exact validation commands and results, including unavailable or failed checks. Never hide failures or weaken assertions to make checks pass. Fixing commands are not validation and must stay within the assigned scope and authorization.
 - Generate `<service>/openapi-schema.yaml` with `SERVICE_NAME=<service> make spectacular`; it is ignored, not manually edited or committed. `SERVICE_NAME=<service> make openapi-diff` regenerates it and checks compatibility with the test API. Read-only validation must isolate generation outside the source checkout.
 - Agent-specific permissions still apply: these commands do not authorize a read-only agent to modify files, install dependencies, migrate databases, or repair defects.
+- If an endpoint has been edited, bruno requests should be updated as well. Use `SERVICE_NAME=<service> make bruno-sync` to make sure Bruno requests are updated according to the new OpenApi docs.
 
 ## Shared learning
 
