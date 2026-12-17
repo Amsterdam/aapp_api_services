@@ -12,6 +12,16 @@ from django.utils import timezone
 from core.validators import AappDeeplinkValidator
 from modules.icons import ModuleIconPath
 
+# Match Python's str.strip() whitespace, independently of PostgreSQL's locale.
+NON_WHITESPACE_PATTERN = (
+    r"[^\u0009-\u000d\u001c-\u0020\u0085\u00a0\u1680"
+    r"\u2000-\u200a\u2028-\u2029\u202f\u205f\u3000]"
+)
+
+
+class MaintenanceUpdateError(ValidationError):
+    pass
+
 
 class Module(models.Model):
     """Slug definitions with Status (Enum)"""
@@ -74,9 +84,35 @@ class Module(models.Model):
 
 
 class Maintenance(models.Model):
+    NOTIFICATION_FIELDS = (
+        "notification_center_at",
+        "notification_title",
+        "notification_body",
+    )
+
     class Meta:
         verbose_name = "Onderhoud"
         verbose_name_plural = "Onderhoud"
+        constraints = [
+            models.CheckConstraint(
+                condition=models.Q(notification_center_at__isnull=True)
+                | models.Q(
+                    notification_body__regex=NON_WHITESPACE_PATTERN,
+                    notification_title__regex=NON_WHITESPACE_PATTERN,
+                ),
+                name="maintenance_notification_requires_content",
+                violation_error_message="Vul een titel en bericht in bij een aankondigingsdatum.",
+            ),
+            models.CheckConstraint(
+                condition=models.Q(module_alert_at__isnull=True)
+                | models.Q(
+                    module_alert_body__regex=NON_WHITESPACE_PATTERN,
+                    module_alert_title__regex=NON_WHITESPACE_PATTERN,
+                ),
+                name="maintenance_alert_requires_content",
+                violation_error_message="Vul een titel en bericht in bij een modulemeldingsdatum.",
+            ),
+        ]
 
     module = models.ForeignKey(Module, on_delete=models.PROTECT)
     notification_center_at = models.DateTimeField(
@@ -140,65 +176,39 @@ class Maintenance(models.Model):
             <= timezone.now() + timezone.timedelta(minutes=1)
         )
 
-    def validate_update(self, previous):
-        errors = []
-        if self.module_id != previous.module_id:
-            errors.append("De module kan na het aanmaken niet worden gewijzigd.")
-        if previous.notification_is_locked and any(
+    def notification_changed(self, previous):
+        return previous is None or any(
             getattr(self, field) != getattr(previous, field)
-            for field in (
-                "notification_center_at",
-                "notification_title",
-                "notification_body",
+            for field in self.NOTIFICATION_FIELDS
+        )
+
+    def validate_update(self, previous=None):
+        if previous and self.module_id != previous.module_id:
+            raise MaintenanceUpdateError(
+                "De module kan na het aanmaken niet worden gewijzigd."
             )
+        if (
+            previous
+            and previous.notification_is_locked
+            and self.notification_changed(previous)
         ):
-            errors.append(
+            raise MaintenanceUpdateError(
                 "De notificatie kan vanaf een minuut voor verzending niet worden gewijzigd."
             )
-        if errors:
-            raise ValidationError(errors)
-        self.validate_notification_time(previous)
-
-    def validate_notification_time(self, previous=None):
         if self.notification_is_locked and (
             previous is None
             or self.notification_center_at != previous.notification_center_at
         ):
-            raise ValidationError(
+            raise MaintenanceUpdateError(
                 {
-                    "notification_center_at": (
-                        "Kies een notificatiedatum die meer dan een minuut in de toekomst ligt."
-                    )
+                    "notification_center_at": "Kies een notificatiedatum die meer dan een minuut in de toekomst ligt."
                 }
             )
 
     def clean(self):
         super().clean()
-
-        errors = {}
         previous = None if self._state.adding else type(self).objects.get(pk=self.pk)
-        try:
-            self.validate_notification_time(previous)
-        except ValidationError as error:
-            errors.update(error.message_dict)
-        if self.notification_center_at and not (self.notification_body or "").strip():
-            errors["notification_body"] = (
-                "Vul een bericht in als een aankondigingsdatum is ingesteld."
-            )
-        if self.notification_center_at and not (self.notification_title or "").strip():
-            errors["notification_title"] = (
-                "Vul een titel in als een aankondigingsdatum is ingesteld."
-            )
-        if self.module_alert_at and not (self.module_alert_body or "").strip():
-            errors["module_alert_body"] = (
-                "Vul een modulemelding in als een datum voor de modulemelding is ingesteld."
-            )
-        if self.module_alert_at and not (self.module_alert_title or "").strip():
-            errors["module_alert_title"] = (
-                "Vul een titel in als een datum voor de modulemelding is ingesteld."
-            )
-        if errors:
-            raise ValidationError(errors)
+        self.validate_update(previous)
 
 
 class ModuleVersion(models.Model):

@@ -16,6 +16,21 @@ class MaintenanceNotificationService(AbstractNotificationService):
         self.notification_type = f"{self.module_slug}:maintenance"
         super().__init__()
 
+    def sync(
+        self,
+        maintenance: Maintenance,
+        previous: Maintenance | None,
+        notification_locked: bool,
+    ):
+        if maintenance.is_deleted or maintenance.notification_center_at is None:
+            self.delete_maintenance_notification(maintenance)
+        elif not notification_locked and (
+            maintenance.notification_changed(previous)
+            or self.get_scheduled_notification(self._create_identifier(maintenance.pk))
+            is None
+        ):
+            self.send(maintenance)
+
     def send(self, maintenance: Maintenance):
         if maintenance.notification_center_at is None:
             raise ValueError("Maintenance must have a notification date")
