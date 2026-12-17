@@ -14,6 +14,7 @@ The Construction Work service helps Amsterdam residents find information about c
 - Timeline items, including nested siblings, follow the order supplied by DvO.
 - DvO requests affected by rate limiting (HTTP 429), server errors (HTTP 500-599), or connection/time-out errors are retried with backoff, up to three attempts in total.
 - Relative image URLs in `<source srcset>` and `<img src>` attributes in imported project sections, articles, and timeline descriptions are resolved against the DvO host, configured through `DVO_URL` (default: `https://dvo.amsterdam.nl`). Existing absolute URLs are preserved.
+- Contact details are extracted separately from contact-section content. Empty sections left after extraction are omitted; remaining text and media are preserved.
 - Editors manage publishers and assign them to projects. Publishers can manage warnings only for assigned projects; editors have broader access. Authorized publishers and editors can create or update warnings (with images).
 - Warnings and newly imported articles can trigger push notifications to devices following the associated project.
 
