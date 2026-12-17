@@ -1,4 +1,5 @@
 from datetime import date, datetime, time
+from typing import Any
 
 from django.db.models import Q
 from django.utils import timezone
@@ -63,6 +64,13 @@ class WasteDeviceService:
             updated_at=updated_at,
         )
 
+    def get_unique_bag_nummeraanduiding_ids(self):
+        return (
+            WasteDevice.objects.order_by("bag_nummeraanduiding_id")
+            .values_list("bag_nummeraanduiding_id", flat=True)
+            .distinct()
+        )
+
     def get_outdated_waste_devices(self) -> list[WasteDevice]:
         # add filtering on bag_nummeraanduiding_id to only get devices that are relevant for the notifications
         return list(
@@ -82,3 +90,11 @@ class WasteDeviceService:
 
     def get_rows_queryset(self):
         return WasteDevice.objects.all()
+
+    def update_rows_by_bag_nummeraanduiding_id(
+        self, bag_nummeraanduiding_id: str, updates: dict[str, Any]
+    ) -> int:
+        updated_rows = WasteDevice.objects.filter(
+            bag_nummeraanduiding_id=bag_nummeraanduiding_id
+        ).update(**updates)
+        return updated_rows
