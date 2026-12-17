@@ -1,4 +1,4 @@
-.PHONY: deploy requirements configure-tests bruno-sync
+.PHONY: deploy requirements configure-tests
 
 ALL_SERVICES = bridge city_pass construction_work news contact image modules notification waste survey
 
