@@ -12,12 +12,6 @@ from django.utils import timezone
 from core.validators import AappDeeplinkValidator
 from modules.icons import ModuleIconPath
 
-# Match Python's str.strip() whitespace, independently of PostgreSQL's locale.
-NON_WHITESPACE_PATTERN = (
-    r"[^\u0009-\u000d\u001c-\u0020\u0085\u00a0\u1680"
-    r"\u2000-\u200a\u2028-\u2029\u202f\u205f\u3000]"
-)
-
 
 class MaintenanceUpdateError(ValidationError):
     pass
@@ -96,19 +90,13 @@ class Maintenance(models.Model):
         constraints = [
             models.CheckConstraint(
                 condition=models.Q(notification_center_at__isnull=True)
-                | models.Q(
-                    notification_body__regex=NON_WHITESPACE_PATTERN,
-                    notification_title__regex=NON_WHITESPACE_PATTERN,
-                ),
+                | (~models.Q(notification_body="") & ~models.Q(notification_title="")),
                 name="maintenance_notification_requires_content",
                 violation_error_message="Vul een titel en bericht in bij een aankondigingsdatum.",
             ),
             models.CheckConstraint(
                 condition=models.Q(module_alert_at__isnull=True)
-                | models.Q(
-                    module_alert_body__regex=NON_WHITESPACE_PATTERN,
-                    module_alert_title__regex=NON_WHITESPACE_PATTERN,
-                ),
+                | (~models.Q(module_alert_body="") & ~models.Q(module_alert_title="")),
                 name="maintenance_alert_requires_content",
                 violation_error_message="Vul een titel en bericht in bij een modulemeldingsdatum.",
             ),

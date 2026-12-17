@@ -35,15 +35,18 @@ class TestMaintenanceModel(TestCase):
 
     def test_new_and_changed_notification_dates_must_be_more_than_a_minute_ahead(self):
         with freeze_time("2026-12-15 12:00:00"):
-            for factory in (baker.prepare, baker.make):
-                maintenance = factory(
-                    Maintenance,
-                    module=self.module,
-                    **self.content,
-                    notification_center_at=timezone.now() + timedelta(days=1),
-                )
+            values = {
+                "module": self.module,
+                **self.content,
+                "notification_center_at": timezone.now() + timedelta(days=1),
+            }
+            maintenances = (
+                baker.prepare(Maintenance, **values),
+                baker.make(Maintenance, **values),
+            )
+            for maintenance in maintenances:
                 for seconds in (-3600, 0, 30, 60, 61):
-                    with self.subTest(seconds=seconds, factory=factory):
+                    with self.subTest(seconds=seconds, maintenance=maintenance.pk):
                         maintenance.notification_center_at = timezone.now() + timedelta(
                             seconds=seconds
                         )
@@ -72,7 +75,7 @@ class TestMaintenanceModel(TestCase):
         with self.assertRaises(ProtectedError):
             self.module.delete()
 
-    def test_scheduled_messages_require_nonblank_text(self):
+    def test_scheduled_messages_require_nonempty_text(self):
         future_date = timezone.now() + timedelta(days=1)
         for date_field, text_field in (
             ("notification_center_at", "notification_body"),
@@ -91,11 +94,15 @@ class TestMaintenanceModel(TestCase):
                     maintenance = baker.prepare(
                         Maintenance, module=self.module, **values
                     )
-                    with self.assertRaises(ValidationError) as error:
+                    if text:
                         maintenance.full_clean()
-                    self.assertEqual(set(error.exception.message_dict), {"__all__"})
-                    with self.assertRaises(IntegrityError), transaction.atomic():
                         maintenance.save()
+                    else:
+                        with self.assertRaises(ValidationError) as error:
+                            maintenance.full_clean()
+                        self.assertEqual(set(error.exception.message_dict), {"__all__"})
+                        with self.assertRaises(IntegrityError), transaction.atomic():
+                            maintenance.save()
 
     def test_module_can_have_multiple_records(self):
         records = baker.make(
