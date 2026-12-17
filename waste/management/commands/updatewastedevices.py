@@ -66,7 +66,7 @@ class Command(BaseCommand):
             records_by_bag = WasteDeviceUpdateService().get_validated_data_for_bag_ids(
                 batch_ids, records_by_bag
             )
-        except (WasteGuideException, ValidationError):
+        except WasteGuideException, ValidationError:
             logger.exception(
                 "Unable to fetch waste address batch",
                 extra={"bag_ids": batch_ids},
