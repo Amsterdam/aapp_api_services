@@ -91,6 +91,9 @@ class WasteDeviceService:
     def get_rows_queryset(self):
         return WasteDevice.objects.all()
 
+    def get_total_rows(self) -> int:
+        return self.get_rows_queryset().count()
+
     def update_rows_by_bag_nummeraanduiding_id(
         self, bag_nummeraanduiding_id: str, updates: dict[str, Any]
     ) -> int:
