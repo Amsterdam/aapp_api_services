@@ -112,13 +112,16 @@ def _transform_project(
                 if section_type == "contact":
                     section_contacts, body = _transform_contact_content(body)
                     contacts.extend(section_contacts)
+                links = (
+                    _links(block.get("items", []))
+                    if typename == "ParagraphDdsLinkList"
+                    else []
+                )
+                if not body and not links:
+                    continue
                 section = {
-                    "body": make_source_urls_absolute(body),
-                    "links": (
-                        _links(block.get("items", []))
-                        if typename == "ParagraphDdsLinkList"
-                        else []
-                    ),
+                    "body": make_source_urls_absolute(body or ""),
+                    "links": links,
                     "title": title,
                 }
                 sections.setdefault(section_type, []).append(section)
@@ -218,7 +221,7 @@ def _transform_article(
     return {
         "id": article.get("id"),
         "title": article.get("title"),
-        "intro": article.get("summaryShort"),
+        "intro": article.get("summaryIntroductory"),
         "body": make_source_urls_absolute(body),
         "type": article_type,
         "url": article.get("path"),
@@ -293,7 +296,7 @@ def _links(items: Any) -> list[dict[str, str]]:
     return links
 
 
-def _transform_contact_content(body: str) -> tuple[list[dict[str, Any]], str]:
+def _transform_contact_content(body: str) -> tuple[list[dict[str, Any]], str | None]:
     """Extract contact paragraphs and leave non-contact content in the section."""
     soup = BeautifulSoup(body, "html.parser")
     for heading in soup.find_all(["h1", "h2", "h3", "h4", "h5", "h6"]):
@@ -358,8 +361,12 @@ def _transform_contact_content(body: str) -> tuple[list[dict[str, Any]], str]:
         )
         paragraph.decompose()
 
+    for wrapper in reversed(soup.find_all("div")):
+        if not wrapper.get_text(strip=True) and not wrapper.find(True):
+            wrapper.decompose()
+
     remaining_body = "".join(str(element) for element in soup.contents).strip()
-    return contacts, remaining_body
+    return contacts, remaining_body or None
 
 
 def _transform_timeline_item(item: Mapping[str, Any]) -> dict[str, Any]:
