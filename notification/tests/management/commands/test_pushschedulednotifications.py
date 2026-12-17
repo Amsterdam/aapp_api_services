@@ -1,9 +1,12 @@
 from datetime import datetime, timedelta
+from unittest.mock import patch
 
 from django.core.management import call_command
 from django.test import TransactionTestCase, override_settings
+from django.utils import timezone
 from model_bakery import baker
 
+from notification.management.commands.pushschedulednotifications import Command
 from notification.models.notification_models import (
     Device,
     Notification,
@@ -16,6 +19,32 @@ class UpdateScheduledNotificationsTest(TransactionTestCase):
     def setUp(self):
         super().setUp()
         self.firebase_paths = apply_init_firebase_patches()
+
+    @patch("notification.crud.PushService")
+    def test_notification_center_only_does_not_initialize_push(self, push_service):
+        devices = baker.make(Device, firebase_token="valid-token", _quantity=2)
+        scheduled = baker.make(
+            ScheduledNotification,
+            scheduled_for=timezone.now() - timedelta(minutes=1),
+            expires_at=timezone.now() + timedelta(days=1),
+            devices=devices,
+            module_slug="city-pass",
+            notification_type="maintenance",
+            make_push=False,
+            is_ready=True,
+        )
+
+        Command().process_notifications([scheduled])
+
+        self.assertFalse(ScheduledNotification.objects.exists())
+        self.assertEqual(Notification.objects.count(), 2)
+        self.assertEqual(
+            Notification.objects.filter(
+                is_visible=True, pushed_at__isnull=True
+            ).count(),
+            2,
+        )
+        push_service.assert_not_called()
 
     def test_push_scheduled_notification(self):
         scheduled_date = datetime.now() - timedelta(days=1)

@@ -7,6 +7,7 @@ from django.contrib.postgres.fields import ArrayField
 from django.db import models, transaction
 from django.db.models import ForeignKey
 from django.forms import ValidationError
+from django.utils import timezone
 
 from core.validators import AappDeeplinkValidator
 from modules.icons import ModuleIconPath
@@ -131,10 +132,55 @@ class Maintenance(models.Model):
         help_text="Geeft aan of dit onderhoudsrecord is verwijderd en/of onderhoud niet meer actief is.",
     )
 
+    @property
+    def notification_is_locked(self):
+        return bool(
+            self.notification_center_at
+            and self.notification_center_at
+            <= timezone.now() + timezone.timedelta(minutes=1)
+        )
+
+    def validate_update(self, previous):
+        errors = []
+        if self.module_id != previous.module_id:
+            errors.append("De module kan na het aanmaken niet worden gewijzigd.")
+        if previous.notification_is_locked and any(
+            getattr(self, field) != getattr(previous, field)
+            for field in (
+                "notification_center_at",
+                "notification_title",
+                "notification_body",
+            )
+        ):
+            errors.append(
+                "De notificatie kan vanaf een minuut voor verzending niet worden gewijzigd."
+            )
+        if errors:
+            raise ValidationError(errors)
+        self.validate_notification_time(previous)
+
+    def validate_notification_time(self, previous=None):
+        if self.notification_is_locked and (
+            previous is None
+            or self.notification_center_at != previous.notification_center_at
+        ):
+            raise ValidationError(
+                {
+                    "notification_center_at": (
+                        "Kies een notificatiedatum die meer dan een minuut in de toekomst ligt."
+                    )
+                }
+            )
+
     def clean(self):
         super().clean()
 
         errors = {}
+        previous = None if self._state.adding else type(self).objects.get(pk=self.pk)
+        try:
+            self.validate_notification_time(previous)
+        except ValidationError as error:
+            errors.update(error.message_dict)
         if self.notification_center_at and not (self.notification_body or "").strip():
             errors["notification_body"] = (
                 "Vul een bericht in als een aankondigingsdatum is ingesteld."

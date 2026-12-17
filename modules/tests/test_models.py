@@ -5,6 +5,7 @@ from django.db import IntegrityError
 from django.db.models.deletion import ProtectedError
 from django.test import TestCase
 from django.utils import timezone
+from freezegun import freeze_time
 from model_bakery import baker
 
 from modules.models import (
@@ -32,6 +33,47 @@ class TestMaintenanceModel(TestCase):
             "module_alert_title": "Maintenance notice",
         }
 
+    def prepare_maintenance(self, **values):
+        return baker.prepare(
+            Maintenance, module=self.module, **{**self.content, **values}
+        )
+
+    def assert_invalid_fields(self, maintenance, *fields):
+        with self.assertRaises(ValidationError) as error:
+            maintenance.full_clean()
+        self.assertEqual(set(error.exception.message_dict), set(fields))
+
+    def test_new_and_changed_notification_dates_cannot_be_in_the_past(self):
+        maintenance = self.prepare_maintenance(
+            notification_center_at=timezone.now() - timedelta(hours=1),
+        )
+        self.assert_invalid_fields(maintenance, "notification_center_at")
+
+        maintenance.notification_center_at = timezone.now() + timedelta(days=1)
+        maintenance.save()
+        maintenance.notification_center_at = timezone.now() - timedelta(hours=1)
+        self.assert_invalid_fields(maintenance, "notification_center_at")
+
+    def test_new_and_changed_notification_dates_must_be_outside_lock_window(self):
+        with freeze_time("2026-12-15 12:00:00"):
+            for seconds in (0, 30, 60, 61):
+                for existing in (False, True):
+                    with self.subTest(seconds=seconds, existing=existing):
+                        maintenance = self.prepare_maintenance(
+                            notification_center_at=timezone.now() + timedelta(days=1)
+                        )
+                        if existing:
+                            maintenance.save()
+                        maintenance.notification_center_at = timezone.now() + timedelta(
+                            seconds=seconds
+                        )
+                        if seconds <= 60:
+                            self.assert_invalid_fields(
+                                maintenance, "notification_center_at"
+                            )
+                        else:
+                            maintenance.full_clean()
+
     def test_persists_all_fields_and_protects_linked_module(self):
         now = timezone.now()
         values = {
@@ -53,6 +95,7 @@ class TestMaintenanceModel(TestCase):
             self.module.delete()
 
     def test_scheduled_messages_require_nonblank_text(self):
+        future_date = timezone.now() + timedelta(days=1)
         for date_field, text_field in (
             ("notification_center_at", "notification_body"),
             ("notification_center_at", "notification_title"),
@@ -60,19 +103,15 @@ class TestMaintenanceModel(TestCase):
             ("module_alert_at", "module_alert_title"),
         ):
             for text in ("", "   "):
-                with self.subTest(date_field=date_field, text=text):
-                    values = {
-                        **self.content,
-                        "notification_center_at": timezone.now(),
-                        "module_alert_at": timezone.now(),
-                        text_field: text,
-                    }
-                    maintenance = baker.prepare(
-                        Maintenance, module=self.module, **values
+                with self.subTest(
+                    date_field=date_field, text_field=text_field, text=text
+                ):
+                    maintenance = self.prepare_maintenance(
+                        notification_center_at=future_date,
+                        module_alert_at=future_date,
+                        **{text_field: text},
                     )
-                    with self.assertRaises(ValidationError) as error:
-                        maintenance.full_clean()
-                    self.assertEqual(set(error.exception.message_dict), {text_field})
+                    self.assert_invalid_fields(maintenance, text_field)
 
     def test_module_can_have_multiple_records(self):
         records = baker.make(
@@ -91,31 +130,22 @@ class TestMaintenanceModel(TestCase):
 
 class TestModuleModel(TestCase):
     def test_slug_must_be_unqiue(self):
-        """Test if unique slug is being checked"""
-        same_slug = "foobar"
-        module_1 = Module(slug=same_slug)
-        module_2 = Module(slug=same_slug)
-
-        module_1.save()
-
+        Module.objects.create(slug="foobar")
         with self.assertRaises(IntegrityError):
-            module_2.save()
+            Module.objects.create(slug="foobar")
 
     def test_default_status_being_active(self):
-        """Check if default status of a Module is active"""
-        module = Module(slug="foobar")
-        module.save()
+        module = Module.objects.create(slug="foobar")
         self.assertEqual(module.status, Module.Status.ACTIVE)
 
     def test_clean_active(self):
-        module = Module(
+        module = Module.objects.create(
             slug="foobar",
             status=Module.Status.ACTIVE,
             fallback_url="http://google.com/",
             app_reason="because",
             note="foobar",
         )
-        module.save()
         module.clean()
 
         self.assertIsNone(module.fallback_url)
@@ -123,126 +153,73 @@ class TestModuleModel(TestCase):
         self.assertIsNone(module.note)
 
     def test_clean_inactive_no_reason(self):
-        module = Module(
+        module = Module.objects.create(
             slug="foobar",
             status=Module.Status.INACTIVE,
             app_reason=None,
         )
-        module.save()
         with self.assertRaises(ValidationError):
             module.clean()
 
 
 class TestModuleVersionModel(TestCase):
     def setUp(self):
-        self.parent_module = Module(slug="foobar")
-        self.parent_module.save()
+        self.parent_module = Module.objects.create(slug="foobar")
+
+    def make_version(self, **values):
+        return ModuleVersion.objects.create(
+            **{
+                "module": self.parent_module,
+                "version": "1",
+                "title": "foobar_title",
+                "icon": "foobar_icon",
+                "description": "foobar_desc",
+                **values,
+            }
+        )
 
     def test_cascade_on_module_delete(self):
-        """Check if ModuleVersion is deleted, when a related Module is deleted"""
-        for i in range(0, 2):
-            new_module_version = ModuleVersion(
-                module=self.parent_module,
-                version=str(i + 1),
-                title="foobar_title",
-                icon="foobar_icon",
-                description="foobar_desc",
-            )
-            new_module_version.save()
+        for version in ("1", "2"):
+            self.make_version(version=version)
 
-        all_module_versions = ModuleVersion.objects.all()
-        self.assertEqual(len(all_module_versions), 2)
+        self.assertEqual(ModuleVersion.objects.count(), 2)
 
-        # Deleting parent Module not allowed since it has ModuleVersions
         with self.assertRaises(ProtectedError):
             self.parent_module.delete()
 
     def test_created_date_set_on_create_and_not_updated(self):
-        """Test if created date is set on save but never updated"""
-
-        new_module_version = ModuleVersion(
-            module=self.parent_module,
-            version="1",
-            title="foobar_title",
-            icon="foobar_icon",
-            description="foobar_desc",
-        )
-        new_module_version.save()
-
+        new_module_version = self.make_version()
         created_date_after_save = new_module_version.created
         self.assertIsNotNone(created_date_after_save)
 
         new_module_version.title = "updated_title"
         new_module_version.save()
-        created_date_after_update = new_module_version.created
-        self.assertEqual(created_date_after_save, created_date_after_update)
+        self.assertEqual(created_date_after_save, new_module_version.created)
 
     def test_modified_date_set_on_create_and_updated_on_save(self):
-        """Test if created date is set on save but never updated"""
-
-        new_module_version = ModuleVersion(
-            module=self.parent_module,
-            version="1",
-            title="foobar_title",
-            icon="foobar_icon",
-            description="foobar_desc",
-        )
-        new_module_version.save()
-
+        new_module_version = self.make_version()
         modified_date_after_save = new_module_version.modified
         self.assertIsNotNone(modified_date_after_save)
 
         new_module_version.title = "updated_title"
         new_module_version.save()
-        modified_date_after_update = new_module_version.modified
-        self.assertNotEqual(modified_date_after_save, modified_date_after_update)
+        self.assertNotEqual(modified_date_after_save, new_module_version.modified)
 
     def test_unique_constraint_between_module_and_version(self):
-        module_version_1 = ModuleVersion(
-            module=self.parent_module,
-            version="1",
-            title="foobar_title",
-            icon="foobar_icon",
-            description="foobar_desc",
-        )
-        module_version_1.save()
-
-        module_version_1_again = ModuleVersion(
-            module=self.parent_module,
-            version="1",
-            title="foobar_title",
-            icon="foobar_icon",
-            description="foobar_desc",
-        )
-
+        self.make_version()
         with self.assertRaises(IntegrityError):
-            module_version_1_again.save()
+            self.make_version()
 
     def test_on_delete_for_module_versions(self):
-        module_version_1 = ModuleVersion(
-            module=self.parent_module,
-            version="1",
-            title="foobar_title",
-            icon="foobar_icon",
-            description="foobar_desc",
-        )
-        module_version_1.save()
-
-        # REVIEW: idem andere reviews
-
+        module_version_1 = self.make_version()
         module_version_1.delete()
 
-        # The module should still exist since it is protected. A module can only be deleted if all module_versions referring to it are deleted.
-        parent_module_of_version = Module.objects.filter(
-            pk=self.parent_module.pk
-        ).first()
-        self.assertIsNotNone(parent_module_of_version)
+        self.assertTrue(Module.objects.filter(pk=self.parent_module.pk).exists())
 
 
 class TestReleaseModuleStatusModel(TestCase):
     def setUp(self):
         self.module = baker.make(Module, slug="foo")
-        self.module.save()
 
         self.module_version = baker.make(
             ModuleVersion,
@@ -254,71 +231,38 @@ class TestReleaseModuleStatusModel(TestCase):
         self.app_release = baker.make(
             AppRelease,
             version="1.0",
-            modules=[],  # No modules initially
+            modules=[],
+        )
+
+    def make_status(self, **values):
+        return ReleaseModuleStatus.objects.create(
+            app_release=self.app_release,
+            module_version=self.module_version,
+            **{"sort_order": 1, **values},
         )
 
     def test_default_status_being_active(self):
-        """Check if default status of a ReleaseModuleStatus is active"""
-        rms = ReleaseModuleStatus(
-            app_release=self.app_release,
-            module_version=self.module_version,
-            sort_order=1,
-        )
-        rms.save()
+        rms = self.make_status()
         self.assertEqual(rms.status, ReleaseModuleStatus.Status.ACTIVE)
 
     def test_unique_app_release_module_version_constraint(self):
-        rms_1 = ReleaseModuleStatus(
-            app_release=self.app_release,
-            module_version=self.module_version,
-            sort_order=1,
-        )
-        rms_1.save()
-
-        # Create a new RMS with the same app_release and module_version
-        # Which is not allowed
-        rms_2 = ReleaseModuleStatus(
-            app_release=self.app_release,
-            module_version=self.module_version,
-            sort_order=2,
-        )
+        self.make_status()
         with self.assertRaises(ValidationError):
-            rms_2.save()
+            self.make_status(sort_order=2)
 
     def test_on_delete_on_app_release(self):
-        """
-        Test the on_delete function in case the referred app_release is deleted.
-        """
-        rms = ReleaseModuleStatus(
-            app_release=self.app_release,
-            module_version=self.module_version,
-            sort_order=1,
-        )
-        rms.save()
+        self.make_status()
 
         with self.assertRaises(ProtectedError):
-            # Deleting the module_version is not allowed since it has a ReleaseModuleStatus
             self.module_version.delete()
 
     def test_on_delete_on_module_version(self):
-        """
-        Test the on_delete function in case the referred module_version is deleted
-        """
-        rms = ReleaseModuleStatus(
-            app_release=self.app_release,
-            module_version=self.module_version,
-            sort_order=1,
-        )
-        rms.save()
+        self.make_status()
 
         with self.assertRaises(ProtectedError):
-            # Deleting the module_version is not allowed since it has a ReleaseModuleStatus
             self.module_version.delete()
 
     def test_sort_order_required(self):
-        """
-        Test the on_delete function in case the referred module_version is deleted
-        """
         rms = ReleaseModuleStatus(
             app_release=self.app_release,
             module_version=self.module_version,
