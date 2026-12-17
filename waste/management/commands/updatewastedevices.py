@@ -1,4 +1,5 @@
 import logging
+from datetime import datetime
 from typing import Any
 
 from django.core.management.base import BaseCommand
@@ -83,10 +84,6 @@ class Command(BaseCommand):
 
             # get updates
             updates = self._build_updates(bag_records)
-            if not updates:
-                logger.warning(f"No updates to apply for bag ID: {bag_id}")
-                result_counter["skipped"] += 1
-                continue
 
             # Apply updates
             try:
@@ -109,8 +106,12 @@ class Command(BaseCommand):
         return result_counter
 
     @staticmethod
-    def _build_updates(records: list[dict[str, Any]]) -> dict[str, str] | bool:
-        updates = {}
+    def _build_updates(
+        records: list[dict[str, Any]],
+    ) -> dict[str, str | datetime | None]:
+        updates: dict[str, str | datetime | None] = {
+            f"route_name_{column}": None for column in FRACTION_COLUMN_MAPPING.values()
+        }
 
         postal_area = None
         for fraction_data in records:
@@ -126,14 +127,11 @@ class Command(BaseCommand):
                 logger.warning(f"Unmapped route code '{route_code}'")
             if column_name and route_name:
                 field_name = f"route_name_{column_name}"
-                if field_name not in updates:
+                if updates[field_name] is None:
                     updates[field_name] = route_name
 
         if postal_area:
             updates["postal_area"] = postal_area
-
-        if not updates:
-            return False
 
         updates["routes_updated_at"] = timezone.now()
         return updates

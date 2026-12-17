@@ -32,6 +32,7 @@ class WasteDeviceUpdateService(WasteCollectionAbstractService):
             waste_data_batch, next_link = self.get_validated_data(
                 url=next_link, params=params
             )
+            params = None
 
             for record in waste_data_batch:
                 bag_id = record.get("bag_id")
