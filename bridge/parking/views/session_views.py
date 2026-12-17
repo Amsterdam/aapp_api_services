@@ -4,6 +4,8 @@ from datetime import datetime, timedelta
 from datetime import timezone as dt_timezone
 
 from asgiref.sync import sync_to_async
+from drf_spectacular.types import OpenApiTypes
+from drf_spectacular.utils import OpenApiParameter, extend_schema
 from rest_framework import status
 from rest_framework.response import Response
 from uritemplate import URITemplate
@@ -15,6 +17,7 @@ from bridge.parking.exceptions import (
     SSPFreeParkingError,
     SSPMaxSessionsReachedError,
     SSPNoParkingFeeError,
+    SSPNotFoundError,
     SSPParkingZoneError,
     SSPSessionDurationExceededError,
     SSPSessionNotActiveError,
@@ -26,6 +29,7 @@ from bridge.parking.serializers.session_serializers import (
     ParkingSessionActivateRequestSerializer,
     ParkingSessionActivateResponseSerializer,
     ParkingSessionDeleteRequestSerializer,
+    ParkingSessionDetailRequestSerializer,
     ParkingSessionListPaginatedResponseSerializer,
     ParkingSessionListRequestSerializer,
     ParkingSessionReceiptRequestSerializer,
@@ -117,33 +121,7 @@ class ParkingSessionListView(BaseSSPView):
                 if session["vrn"] == data["vehicle_id"]
             ]
 
-        results = [
-            {
-                "start_date_time": session["started_at"],
-                "end_date_time": session["ended_at"],
-                "vehicle_id": session["vrn"],
-                "status": session["status"],
-                "ps_right_id": session["parking_session_id"],
-                "remaining_time": 0,  # deprecated
-                "report_code": session["client_product_id"],
-                "created_date_time": session["created_at"],
-                "parking_cost": {
-                    "value": session["cost"] / 100,
-                    "currency": "EUR",  # deprecated
-                },
-                "no_endtime": session["ended_at"] is None,
-                "is_cancelled": session["status"] == "CANCELLED",
-                "is_paid": True,
-                ### New fields in V2: ###
-                "payment_zone_name": session["zone_description"],
-                "can_edit": session.get("can_edit"),
-                "parking_machine": session.get("machine_number", None),
-                ### Following fields are deprecated and not provided by SSP V2: ###
-                # "time_balance_applicable": True,
-                # "money_balance_applicable": True,
-            }
-            for session in sessions_data
-        ]
+        results = [self.map_session(session) for session in sessions_data]
         response_serializer = self.get_serialized_response(
             response_data,
             results,
@@ -153,6 +131,30 @@ class ParkingSessionListView(BaseSSPView):
             data=response_serializer.data,
             status=status.HTTP_200_OK,
         )
+
+    @staticmethod
+    def map_session(session):
+        return {
+            "start_date_time": session["started_at"],
+            "end_date_time": session["ended_at"],
+            "vehicle_id": session["vrn"],
+            "status": session["status"],
+            "ps_right_id": session["parking_session_id"],
+            "remaining_time": 0,  # deprecated
+            "report_code": session["client_product_id"],
+            "created_date_time": session["created_at"],
+            "parking_cost": {
+                "value": session["cost"] / 100,
+                "currency": "EUR",  # deprecated
+            },
+            "no_endtime": session["ended_at"] is None,
+            "is_cancelled": session["status"] == "CANCELLED",
+            "is_paid": True,
+            ### New fields in V2: ###
+            "payment_zone_name": session["zone_description"],
+            "can_edit": session.get("can_edit"),
+            "parking_machine": session.get("machine_number", None),
+        }
 
     def filter_sessions_on_next_24_hours(self, sessions_data):
         higher_bound = datetime.now(dt_timezone.utc) + timedelta(hours=24)
@@ -188,6 +190,62 @@ class ParkingSessionListView(BaseSSPView):
             "ACTIVE_OR_PLANNED": "ACTIVE,FUTURE",
         }
         return status_mapping.get(status, status)
+
+
+class ParkingSessionDetailView(ParkingSessionListView):
+    """Retrieve one parking session by its SSP parking-session ID."""
+
+    @check_user_role(allowed_roles=[Role.USER.value, Role.VISITOR.value])
+    @extend_schema(
+        parameters=[
+            OpenApiParameter(
+                name="parking_session_id",
+                type=OpenApiTypes.INT,
+                location=OpenApiParameter.PATH,
+                description="The parking-session ID.",
+            )
+        ]
+    )
+    @ssp_openapi_decorator(
+        response_serializer_class=ParkingSessionResponseSerializer,
+        exceptions=EXCEPTIONS,
+    )
+    async def get(self, request, *args, **kwargs):
+        request_serializer = ParkingSessionDetailRequestSerializer(
+            data={"parking_session_id": self.kwargs["parking_session_id"]}
+        )
+        request_serializer.is_valid(raise_exception=True)
+        parking_session_id = request_serializer.validated_data["parking_session_id"]
+
+        try:
+            response_data = await self.ssp_api_call(
+                method="POST",
+                endpoint=self.ssp_endpoint,
+                query_params={
+                    "filters[parking_session_id]": parking_session_id,
+                },
+                external_api=True,
+                wrap_body_data_with_token=True,
+            )
+        except SSPNotFoundError:
+            return Response(status=status.HTTP_404_NOT_FOUND)
+
+        session = next(
+            (
+                item
+                for item in response_data.get("data", [])
+                if str(item["parking_session_id"]) == str(parking_session_id)
+            ),
+            None,
+        )
+        if session is None:
+            return Response(status=status.HTTP_404_NOT_FOUND)
+
+        response_serializer = ParkingSessionResponseSerializer(
+            data=self.map_session(session)
+        )
+        response_serializer.is_valid(raise_exception=True)
+        return Response(data=response_serializer.data, status=status.HTTP_200_OK)
 
 
 class ParkingSessionVisitorListView(ParkingSessionListView):

@@ -66,6 +66,11 @@ urlpatterns = [
         name="parking-session-receipt",
     ),
     path(
+        "parking/api/v1/session/<str:parking_session_id>",
+        session_views.ParkingSessionDetailView.as_view(),
+        name="parking-session-detail",
+    ),
+    path(
         "parking/api/v1/sessions",
         session_views.ParkingSessionListView.as_view(),
         name="parking-sessions",

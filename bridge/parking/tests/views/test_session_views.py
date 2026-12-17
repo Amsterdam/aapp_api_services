@@ -3,6 +3,7 @@ from datetime import datetime, timezone
 from unittest.mock import patch
 
 import httpx
+import jwt
 import respx
 from django.urls import reverse
 from freezegun import freeze_time
@@ -19,6 +20,7 @@ from bridge.parking.tests.mock_data_external import (
 from bridge.parking.tests.views.base_ssp_view import BaseSSPTestCase
 from bridge.parking.views.session_views import (
     ParkingSessionActivateView,
+    ParkingSessionDetailView,
     ParkingSessionListView,
     ParkingSessionReceiptView,
     ParkingSessionVisitorListView,
@@ -237,6 +239,108 @@ class TestParkingSessionListView(BaseSSPTestCase):
                 )
                 expected_length = 1 if case["expected_keep"] else 0
                 self.assertEqual(len(filtered_sessions), expected_length)
+
+
+class TestParkingSessionDetailView(BaseSSPTestCase):
+    def setUp(self):
+        super().setUp()
+        self.parking_session_id = 10010
+        self.url = reverse(
+            "parking-session-detail",
+            kwargs={"parking_session_id": self.parking_session_id},
+        )
+        self.test_response = parking_session_list.MOCK_RESPONSE
+
+    def test_returns_one_session_with_list_fields_and_upstream_filter(self):
+        upstream = respx.post(ParkingSessionDetailView.ssp_endpoint).mock(
+            return_value=httpx.Response(200, json=self.test_response)
+        )
+        respx.post(ParkingSessionListView.ssp_endpoint).mock(
+            return_value=httpx.Response(200, json=self.test_response)
+        )
+
+        detail_response = self.client.get(self.url, headers=self.api_headers)
+        list_response = self.client.get(
+            reverse("parking-sessions"), headers=self.api_headers
+        )
+
+        self.assertEqual(detail_response.status_code, 200)
+        self.assertIsInstance(detail_response.data, dict)
+        self.assertEqual(detail_response.data, list_response.data["result"][0])
+        self.assertEqual(upstream.call_count, 2)
+        self.assertEqual(
+            upstream.calls[0].request.url.params["filters[parking_session_id]"],
+            str(self.parking_session_id),
+        )
+        self.assertNotIn(
+            "filters[parking_session_id]",
+            upstream.calls[1].request.url.params,
+        )
+        self.assertNotIn("filters[parking_session_id]", self.url)
+
+    def test_unknown_session_returns_not_found(self):
+        response_body = {**self.test_response, "data": []}
+        upstream = respx.post(ParkingSessionDetailView.ssp_endpoint).mock(
+            return_value=httpx.Response(200, json=response_body)
+        )
+
+        response = self.client.get(self.url, headers=self.api_headers)
+
+        self.assertEqual(response.status_code, 404)
+        self.assertEqual(upstream.call_count, 1)
+
+    def test_invalid_id_returns_bad_request_without_calling_ssp(self):
+        upstream = respx.post(ParkingSessionDetailView.ssp_endpoint).mock(
+            return_value=httpx.Response(200, json=self.test_response)
+        )
+        url = reverse("parking-session-detail", kwargs={"parking_session_id": "abc"})
+
+        response = self.client.get(url, headers=self.api_headers)
+
+        self.assertEqual(response.status_code, 400)
+        self.assertEqual(upstream.call_count, 0)
+
+    def test_upstream_not_found_returns_not_found(self):
+        upstream = respx.post(ParkingSessionDetailView.ssp_endpoint).mock(
+            return_value=httpx.Response(404, json={"message": "Not found"})
+        )
+
+        response = self.client.get(self.url, headers=self.api_headers)
+
+        self.assertEqual(response.status_code, 404)
+        self.assertEqual(upstream.call_count, 1)
+
+    def test_visitor_role_is_allowed(self):
+        upstream = respx.post(ParkingSessionDetailView.ssp_endpoint).mock(
+            return_value=httpx.Response(200, json=self.test_response)
+        )
+        headers = {
+            **self.api_headers,
+            "SSP-Access-Token": self.test_visitor_token,
+        }
+
+        response = self.client.get(self.url, headers=headers)
+
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(upstream.call_count, 1)
+
+    def test_missing_role_is_rejected(self):
+        upstream = respx.post(ParkingSessionDetailView.ssp_endpoint).mock(
+            return_value=httpx.Response(200, json=self.test_response)
+        )
+        headers = {
+            **self.api_headers,
+            "SSP-Access-Token": jwt.encode(
+                {"roles": []},
+                "parking-tests-secret-key-long-enough",
+                algorithm="HS256",
+            ),
+        }
+
+        response = self.client.get(self.url, headers=headers)
+
+        self.assertEqual(response.status_code, 401)
+        self.assertEqual(upstream.call_count, 0)
 
 
 class TestParkingSessionVisitorListView(BaseSSPTestCase):

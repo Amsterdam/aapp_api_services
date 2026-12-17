@@ -11,6 +11,7 @@ Provide a single, client-stable parking domain for Amsterdam App, covering permi
 - License plate management supports listing, adding, and removing plates, combining permit-bound plates with saved favorites when applicable.
 - Session lifecycle supports start, activate, update end time, stop, list/history, visitor list, and receipt estimation.
 - Session list retrieval supports status filtering and a dedicated next-24-hours mode that returns only sessions overlapping the next 24 hours.
+- Individual sessions can be retrieved by parking-session ID with the same response fields as the session list; unknown IDs return 404 and non-integer IDs return 400.
 - Visitor management supports creating/deactivating visitor accounts and moving visitor time balance between main and visitor balances.
 - Wallet top-up supports payment initiation, confirmation, and transaction history in a consistent format.
 - Parking machine retrieval is limited to Amsterdam machines and returned in normalized location fields.

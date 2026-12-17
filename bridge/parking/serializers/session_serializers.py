@@ -42,6 +42,10 @@ class ParkingSessionListRequestSerializer(serializers.Serializer):
         return value
 
 
+class ParkingSessionDetailRequestSerializer(serializers.Serializer):
+    parking_session_id = serializers.IntegerField()
+
+
 class ParkingSessionActivateRequestSerializer(serializers.Serializer):
     report_code = serializers.CharField(required=True)
     vehicle_id = serializers.CharField(required=True)
