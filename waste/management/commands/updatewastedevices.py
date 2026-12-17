@@ -25,24 +25,28 @@ class Command(BaseCommand):
     def handle(self, *args, **options):
 
         result_counter = {
-            "total_waste_devices": 0,
-            "unique_bag_ids": 0,
-            "successful": 0,
-            "failed": 0,
-            "skipped": 0,
-            "processed": 0,
+            "devices": {
+                "total": 0,
+                "updated": 0,
+            },
+            "bag_ids": {
+                "total": 0,
+                "updated": 0,
+                "skipped": 0,
+                "failed": 0,
+            },
         }
 
         # get all unique bagids
         bag_ids = waste_device_service.get_unique_bag_nummeraanduiding_ids()
         total_devices = waste_device_service.get_total_rows()
 
-        result_counter["unique_bag_ids"] = len(bag_ids)
-        result_counter["total_waste_devices"] = total_devices
+        result_counter["bag_ids"]["total"] = len(bag_ids)
+        result_counter["devices"]["total"] = total_devices
 
         # Process bag IDs in batches
-        for i in range(0, len(bag_ids), BATCH_SIZE):
-            logger.info(f"Processing batch: {i}")
+        for batch_number, i in enumerate(range(0, len(bag_ids), BATCH_SIZE), start=1):
+            logger.info(f"Processing batch: {batch_number}")
             batch_ids = bag_ids[i : i + BATCH_SIZE]
 
             result_counter = self.process_batch(
@@ -51,39 +55,47 @@ class Command(BaseCommand):
 
         logger.info(f"Processing complete. Result summary: {result_counter}")
 
-    def process_batch(self, batch_ids: list[str], result_counter: dict[str, int]):
+    def process_batch(
+        self, batch_ids: list[str | None], result_counter: dict[str, dict[str, int]]
+    ) -> dict[str, dict[str, int]]:
 
         # filter out None bag IDs
-        batch_ids = [bag_id for bag_id in batch_ids if bag_id is not None]
-        if not batch_ids:
+        missing_ids = batch_ids.count(None)
+        if missing_ids:
+            logger.warning("Skipping waste devices without a BAG ID")
+            result_counter["bag_ids"]["skipped"] += missing_ids
+        valid_bag_ids = [bag_id for bag_id in batch_ids if bag_id is not None]
+        if not valid_bag_ids:
             return result_counter
 
         records_by_bag: dict[str, list[dict[str, Any]]] = {
-            bag_id: [] for bag_id in batch_ids
+            bag_id: [] for bag_id in valid_bag_ids
         }
 
         try:
             records_by_bag = WasteDeviceUpdateService().get_validated_data_for_bag_ids(
-                batch_ids, records_by_bag
+                valid_bag_ids, records_by_bag
             )
         except WasteGuideException, ValidationError:
             logger.exception(
                 "Unable to fetch waste address batch",
-                extra={"bag_ids": batch_ids},
+                extra={"bag_ids": valid_bag_ids},
             )
-            result_counter["processed"] += len(batch_ids)
-            result_counter["failed"] += len(batch_ids)
+            result_counter["bag_ids"]["failed"] += len(valid_bag_ids)
             return result_counter
 
         for bag_id, bag_records in records_by_bag.items():
-            result_counter["processed"] += 1
             if not bag_records:
                 logger.warning(f"No valid records found for bag ID: {bag_id}")
-                result_counter["skipped"] += 1
+                result_counter["bag_ids"]["skipped"] += 1
                 continue
 
             # get updates
             updates = self._build_updates(bag_records)
+            if not updates:
+                logger.warning(f"No updates to apply for bag ID: {bag_id}")
+                result_counter["bag_ids"]["skipped"] += 1
+                continue
 
             # Apply updates
             try:
@@ -95,13 +107,14 @@ class Command(BaseCommand):
                     "Unable to persist waste address update",
                     extra={"bag_id": bag_id},
                 )
-                result_counter["failed"] += 1
+                result_counter["bag_ids"]["failed"] += 1
                 continue
 
             if updated:
-                result_counter["successful"] += updated
+                result_counter["bag_ids"]["updated"] += 1
+                result_counter["devices"]["updated"] += updated
             else:
-                result_counter["failed"] += 1
+                result_counter["bag_ids"]["failed"] += 1
 
         return result_counter
 
@@ -132,6 +145,9 @@ class Command(BaseCommand):
 
         if postal_area:
             updates["postal_area"] = postal_area
+
+        if not any(updates.values()):
+            return {}
 
         updates["routes_updated_at"] = timezone.now()
         return updates
