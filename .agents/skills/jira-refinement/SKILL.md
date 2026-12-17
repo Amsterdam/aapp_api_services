@@ -32,10 +32,15 @@ Use this exact query:
 project = "AM"
 AND component = "Backend"
 AND ("Story Points" IS EMPTY OR status = "refinement backlog")
-AND status NOT IN ("Done", "Archief")
+AND status NOT IN ("Done", "Archief", "Testing")
+AND (issuetype != Feature OR "Story Points" IS NOT EMPTY OR status = "refinement backlog")
 ORDER BY key ASC
 ```
 
+- Exclude tickets in `Done`, `Archief` or `Testing`.
+- Include Features without points only when they are in `refinement backlog`;
+  Features with points and unpointed non-Features remain eligible in other
+  non-excluded statuses.
 - Request key, summary, type, status and points only. Use compact output.
 - Fetch all pages, up to 100 results per page when supported. No count calls.
 - Show links and returned values. ID-only points mean `Onbekend`, not empty.
@@ -50,6 +55,9 @@ ORDER BY key ASC
 - For spikes, agree research bounds; do not add implementation.
 - Preserve evidence and distinguish proposals from decisions.
 - Draft in Dutch using `### User story` and `### Beschrijving`.
+- Include exactly one standalone `Complexity: low`, `Complexity: medium`, or
+  `Complexity: high` line in every proposed ticket description under
+  `### Beschrijving`; show it as part of the draft, not only in chat.
 - Put concrete outcomes/deliverables in separate `Acceptatiecriteria`.
 - Require one approved line: `Complexity: low`, `Complexity: medium`, or `Complexity: high`.
 - Ask about missing, invalid or conflicting complexity. Never infer it.
@@ -70,6 +78,8 @@ ORDER BY key ASC
 
 - Re-read description, criteria, points and status. Reconcile concurrent edits.
 - Save approved fields together; preserve unrelated fields and original evidence.
+- Save the approved standalone complexity line in the ticket description and
+  verify it on readback; never add or change it without approval.
 - When moving criteria, save/verify them before removing them from description.
 - Transition only `refinement backlog` to actual To Do, after a successful update.
 - Use that ticket's transition ID. Never force intermediate/other statuses.
@@ -80,6 +90,6 @@ ORDER BY key ASC
 
 ## 5. Continue
 
-Refresh the full eligibility query after success. Ask for the next ticket.
+Refresh the full eligibility query above after success. Ask for the next ticket.
 On partial failure, ask whether to resolve or continue. Respect skips and pauses.
 Never narrow eligibility to backlog or change Jira to hide tickets.
