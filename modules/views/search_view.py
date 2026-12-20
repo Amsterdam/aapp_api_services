@@ -1,10 +1,7 @@
 """PoC zoek-endpoint voor de modules-app.
 
-Zoekt parallel in de lokale Module-tabel (deeplinks) en in Swiftype,
+Zoekt parallel in de lokale Module-tabel (deeplinks) en in Drupal via een GraphQL-call,
 en voegt de resultaten samen met deeplinks vooraan.
-De Swiftype-call is adaptief gebouwd: bij een falende call of
-configuratie schakelt het endpoint naar deeplinks-only ( verder een lege lijst)
-in plaats van een fout te retourneren.
 """
 
 from concurrent.futures import ThreadPoolExecutor
@@ -16,7 +13,6 @@ from rest_framework.decorators import api_view
 from rest_framework.response import Response
 
 from modules.models import Module
-
 
 def _search_modules(query):
     print(f"[modules] zoeken op slug/status/deeplink: {query!r}")
@@ -34,7 +30,7 @@ def _search_modules(query):
     return results
 
 
-GRAPHQL_SEARCH_QUERY = 
+GRAPHQL_SEARCH_QUERY = """
 query($s: String!) {
   search(searchQuery: $s) {
     name
@@ -62,7 +58,7 @@ def _search_drupal(query):
             timeout=10,
         )
         response.raise_for_status()
-               body = response.json()
+        body = response.json()
         results = [
             {
                 "url": node["path"],
@@ -77,9 +73,10 @@ def _search_drupal(query):
         print(f"[drupal] call mislukt: {err}")
         return []
 
+
 @api_view(["GET"])
 def search(request):
-    """PoC zoek-endpoint: zoekt modules op slug, retourneert deeplinks."""
+    """PoC zoek-endpoint: merged module-deeplinks en Drupal-zoekresultaten."""
     query = request.GET.get("q", "").strip().lower()
     print(f"[search] binnen, q = {query!r}")
     if not query:
@@ -87,16 +84,21 @@ def search(request):
 
     with ThreadPoolExecutor(max_workers=2) as pool:
         modules_future = pool.submit(_search_modules, query)
-        swiftype_future = pool.submit(_search_swiftype, query)
+        drupal_future = pool.submit(_search_drupal, query)
 
-        modules_results = modules_future.result()
         try:
-            swiftype_results = swiftype_future.result()
+            modules_results = modules_future.result()
         except Exception as e:
-            print(f"[swiftype] future failed, degrade naar deeplinks-only: {e}")
-            swiftype_results = []
+            print(f"[modules] future failed, degrade naar drupal-only: {e}")
+            modules_results = []
 
-        results = modules_results + swiftype_results
+        try:
+            drupal_results = drupal_future.result()
+        except Exception as e:
+            print(f"[drupal] future failed, degrade naar deeplinks-only: {e}")
+            drupal_results = []
 
-    print(f"[search] totaal {len(results)} resultaten")
+        results = modules_results + drupal_results
+
+    print(f"[search] retourneer {len(results)}: eerste={results[0] if results else None}")
     return Response({"results": results})
