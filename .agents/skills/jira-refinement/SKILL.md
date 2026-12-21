@@ -49,6 +49,9 @@ ORDER BY key ASC
 
 - Read description, criteria, points, status, type, attachments, comments and links.
 - Include labels and field formats/editability for summary, description, criteria, points and labels in that read. Fetch only missing or necessary context.
+- For a ticket with a linked Feature (including its parent/Epic Link), always read that Feature's description, criteria and recorded decisions before asking scope questions or drafting. Reuse an already-read, still-current Feature snapshot for related tickets.
+- The Feature is authoritative for the ticket's scope and business rules. Tell the user about contradictions within the Feature or between the Feature, ticket and proposed decisions; do not silently choose an interpretation or accept a divergent final ticket.
+- If the user needs a departure from the Feature, propose precise changes to the Feature and obtain explicit approval before editing it. Save and verify approved Feature changes using that Feature's own field metadata and concurrency checks, then align and reapprove the ticket. Ticket approval alone does not authorize changing its Feature.
 - Discuss value, scope, rules, risks and verifiable outcomes.
 - Group unresolved questions; do not ask users to reconfirm decisions they have already made.
 - For spikes, agree research bounds; do not add implementation.
@@ -75,10 +78,12 @@ ORDER BY key ASC
 
 - Reuse the initial ticket snapshot during the same uninterrupted, short approval round. Re-read description, criteria, points, labels and status after a pause, resumed session, extended discussion or evidence of concurrent edits; reconcile differences before writing.
 - Save approved fields together; preserve unrelated fields and original evidence.
+- Block saving a final refinement, transitioning it to To Do or reporting completion while Feature/ticket contradictions remain unresolved. If the Feature is inaccessible or its required update cannot be verified, report the blocker rather than treating a user clarification as a persisted Feature change.
 - When moving criteria, save/verify them before removing them from description.
 - Transition only `refinement backlog` to actual To Do, after a successful update.
 - Use that ticket's transition ID. Never force intermediate/other statuses.
 - Perform one final readback after the update and any transition to verify content, the single approved complexity label, criteria placement, points and status.
+- Check the verified ticket against the authoritative Feature, using its current snapshot under the same freshness rules. No unresolved deviations may remain in the final description or criteria.
 - Missing/changed/duplicate complexity blocks completion; never silently correct it.
 - Verify ambiguous writes before retrying. Report unavailable access or transitions.
 - Report verified success or partial failure with the ticket link.
