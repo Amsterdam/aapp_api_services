@@ -80,11 +80,6 @@ coverage:
 	# Run pytest coverage
 	$(call dc_for_all,run --rm test sh -c "coverage run -m pytest $(if $(TEST_SELECTION),$(TEST_SELECTION),$$s core) && coverage report")
 
-integration-test:
-	# Run integration tests
-	# Don't forget to set the API_AUTH_TOKENS environment variable!
-	$(call dc_for_all,run --rm --env API_AUTH_TOKENS='$(API_AUTH_TOKENS)' dev pytest -m integration)
-
 test: coverage lint
 	# Run tests (via coverage), coverage and lint checks
 
@@ -150,6 +145,10 @@ survey_clean_email: check-service
 news_run_etl: check-service
 	# Load mock data for the survey service
 	$(manage) runnewsetl
+
+update_waste_devices: check-service
+	# Update waste devices
+	$(manage) updatewastedevices
 
 spectacular: check-service
     # Generate OpenAPI schema

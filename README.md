@@ -34,6 +34,10 @@ The following steps should be followed to set up this project:
 Run a service via this command:
 `SERVICE_NAME=%service_name% make dev`, with `%service_name%` replaced by the name of the service you want to run, e.g. `bridge`, `city_pass`, `waste`, etc.
 
+To send telemetry from a local run to development Application Insights, use
+`CONN_STRING='<development-connection-string>' SERVICE_NAME=%service_name% make dev`.
+See [Local Azure telemetry](.docs/local-telemetry.md) for details.
+
 If there are necessary migrations, this will show in the logs when running the above command. To run the migrations: `SERVICE_NAME=%service_name% make migrate`
 
 To use the VS Code Testing tab for a specific service, switch the active test configuration with `SERVICE_NAME=%service_name% make configure-tests`. This updates the local `.vscode` test settings for that service. After running it, refresh tests in the VS Code Testing view.

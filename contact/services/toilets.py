@@ -1,4 +1,5 @@
 import logging
+from html import unescape
 from typing import Any, Dict
 from urllib.parse import quote
 
@@ -74,10 +75,12 @@ class ToiletService(ServiceAbstract):
             f"{self.properties_prefix}opening_hours": self.construct_opening_hours(
                 properties
             ),
-            f"{self.properties_prefix}description": properties.get("Omschrijving")
+            f"{self.properties_prefix}description": unescape(
+                properties.get("Omschrijving") or ""
+            )
             or None,
             f"{self.properties_prefix}image_url": image_url,
-            f"{self.properties_prefix}is_accessible": selectie == "toegang",
+            f"{self.properties_prefix}is_accessible": selectie in ["toegang", "zorg"],
             f"{self.properties_prefix}is_toilet": selectie
             in ("toegang", "openbaar", "parkeer"),
         }

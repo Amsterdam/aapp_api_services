@@ -7,9 +7,14 @@ from django.contrib.postgres.fields import ArrayField
 from django.db import models, transaction
 from django.db.models import ForeignKey
 from django.forms import ValidationError
+from django.utils import timezone
 
 from core.validators import AappDeeplinkValidator
 from modules.icons import ModuleIconPath
+
+
+class MaintenanceUpdateError(ValidationError):
+    pass
 
 
 class Module(models.Model):
@@ -77,6 +82,128 @@ class Module(models.Model):
             self.fallback_url = None
             self.app_reason = None
             self.note = None
+
+
+class Maintenance(models.Model):
+    NOTIFICATION_FIELDS = (
+        "notification_center_at",
+        "notification_title",
+        "notification_body",
+    )
+
+    class Meta:
+        verbose_name = "Onderhoud"
+        verbose_name_plural = "Onderhoud"
+        constraints = [
+            models.CheckConstraint(
+                condition=models.Q(notification_center_at__isnull=True)
+                | (~models.Q(notification_body="") & ~models.Q(notification_title="")),
+                name="maintenance_notification_requires_content",
+                violation_error_message="Vul een titel en bericht in bij een aankondigingsdatum.",
+            ),
+            models.CheckConstraint(
+                condition=models.Q(module_alert_at__isnull=True)
+                | (~models.Q(module_alert_body="") & ~models.Q(module_alert_title="")),
+                name="maintenance_alert_requires_content",
+                violation_error_message="Vul een titel en bericht in bij een modulemeldingsdatum.",
+            ),
+        ]
+
+    module = models.ForeignKey(Module, on_delete=models.PROTECT)
+    notification_center_at = models.DateTimeField(
+        "Aankondiging in berichtencentrum op", blank=True, null=True
+    )
+    notification_title = models.CharField(
+        "Titel berichtencentrum",
+        max_length=200,
+        blank=True,
+        default="Gepland onderhoud",
+    )
+    notification_body = models.TextField(
+        "Bericht in berichtencentrum", max_length=1000, blank=True
+    )
+    module_alert_at = models.DateTimeField("Modulemelding op", blank=True, null=True)
+    module_alert_body = models.TextField("Tekst modulemelding", blank=True)
+    module_alert_title = models.CharField(
+        "Titel modulemelding", max_length=200, blank=True
+    )
+    module_alert_type = models.CharField(
+        "Type modulemelding",
+        choices=[("info", "info"), ("warning", "warning"), ("error", "error")],
+        max_length=10,
+        blank=True,
+    )
+    module_alert_url = models.URLField("URL modulemelding", max_length=500, blank=True)
+    module_alert_url_label = models.CharField(
+        "Label URL modulemelding", max_length=150, blank=True
+    )
+    module_offline_at = models.DateTimeField("Module offline op", blank=True, null=True)
+    fallback_url = models.URLField(
+        max_length=500,
+        blank=True,
+        null=True,
+        help_text="URL om als backup te gebruiken.",
+    )
+    app_reason = models.CharField(
+        "App reden",
+        max_length=500,
+        blank=True,
+        null=True,
+        help_text="Onderhouds bericht, zichtbaar op onderhoudspagina",
+    )
+    button_label = models.CharField(
+        "Knop label",
+        max_length=150,
+        default="Bekijk op Amsterdam.nl",
+        help_text="Label voor de knop die naar de fallback URL verwijst.",
+    )
+    is_deleted = models.BooleanField(
+        "Verwijderd",
+        default=False,
+        help_text="Geeft aan of dit onderhoudsrecord is verwijderd en/of onderhoud niet meer actief is.",
+    )
+
+    @property
+    def notification_is_locked(self):
+        return bool(
+            self.notification_center_at
+            and self.notification_center_at
+            <= timezone.now() + timezone.timedelta(minutes=1)
+        )
+
+    def notification_changed(self, previous):
+        return previous is None or any(
+            getattr(self, field) != getattr(previous, field)
+            for field in self.NOTIFICATION_FIELDS
+        )
+
+    def validate_update(self, previous=None):
+        if previous and self.module_id != previous.module_id:
+            raise MaintenanceUpdateError(
+                "De module kan na het aanmaken niet worden gewijzigd."
+            )
+        if (
+            previous
+            and previous.notification_is_locked
+            and self.notification_changed(previous)
+        ):
+            raise MaintenanceUpdateError(
+                "De notificatie kan vanaf een minuut voor verzending niet worden gewijzigd."
+            )
+        if self.notification_is_locked and (
+            previous is None
+            or self.notification_center_at != previous.notification_center_at
+        ):
+            raise MaintenanceUpdateError(
+                {
+                    "notification_center_at": "Kies een notificatiedatum die meer dan een minuut in de toekomst ligt."
+                }
+            )
+
+    def clean(self):
+        super().clean()
+        previous = None if self._state.adding else type(self).objects.get(pk=self.pk)
+        self.validate_update(previous)
 
 
 class ModuleVersion(models.Model):

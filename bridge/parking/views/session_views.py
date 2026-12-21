@@ -110,6 +110,13 @@ class ParkingSessionListView(BaseSSPView):
         if next_24_hours:
             sessions_data = self.filter_sessions_on_next_24_hours(sessions_data)
 
+        if data.get("vehicle_id"):
+            sessions_data = [
+                session
+                for session in sessions_data
+                if session["vrn"] == data["vehicle_id"]
+            ]
+
         results = [
             {
                 "start_date_time": session["started_at"],
@@ -138,7 +145,9 @@ class ParkingSessionListView(BaseSSPView):
             for session in sessions_data
         ]
         response_serializer = self.get_serialized_response(
-            response_data, results, include_totals=not next_24_hours
+            response_data,
+            results,
+            include_totals=not (next_24_hours or data.get("vehicle_id")),
         )
         return Response(
             data=response_serializer.data,
@@ -449,7 +458,7 @@ class ParkingSessionReceiptView(BaseSSPView):
 
         response_payload = {
             "parking_time": response_data["duration"],
-            "remaining_time": response_data["calculated_time"],
+            "calculated_time": response_data["calculated_time"],
             "costs": {
                 "value": response_data["calculated_cost"] / 100,
                 "currency": "EUR",
