@@ -17,6 +17,7 @@ class MaintenanceAdmin(admin.ModelAdmin):
         "notification_center_at",
         "module_alert_at",
         "module_offline_at",
+        "is_deleted",
     ]
     fields = [
         "module",
