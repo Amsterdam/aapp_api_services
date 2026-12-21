@@ -148,8 +148,10 @@ def normalize_suffixed_path_params(document: Document) -> None:
         url, replacements = re.subn(pattern, variable, http["url"])
         if not replacements:
             continue
-        http["url"] = url
         http["params"].remove(param)
+        if url == http["url"]:
+            continue
+        http["url"] = url
         variables = document.setdefault("runtime", {}).setdefault("variables", [])
         if not any(item["name"] == name for item in variables):
             variables.append({"name": name, "value": param.get("value", "")})
