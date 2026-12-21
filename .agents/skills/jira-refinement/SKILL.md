@@ -33,7 +33,7 @@ Use this exact query:
 project = "AM"
 AND component = "Backend"
 AND ("Story Points" IS EMPTY OR status = "refinement backlog")
-AND status NOT IN ("Done", "Archief")
+AND status NOT IN ("Done", "Archief", "Testing")
 ORDER BY key ASC
 ```
 
@@ -42,6 +42,7 @@ ORDER BY key ASC
 - Show links and returned values. ID-only points mean `Onbekend`, not empty.
 - Zero is not empty. Numeric points filters use `cf[10004]`.
 - Apply requested display filters and sorting to cached results without another Jira call; keep the eligibility query unchanged.
+- Exclude Testing tickets from cached lists too. If a ticket read reveals it is now in Testing, remove it from the candidate list without modifying Jira.
 - Ask for a selection; never auto-select. Report pagination failures.
 
 ## 2. Refine together
