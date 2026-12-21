@@ -7,6 +7,7 @@ class LinksOutSerializer(serializers.Serializer):
     boatChargingInfo = serializers.URLField()
     boatChargingPrivacyStatement = serializers.URLField()
     boatChargingRequestVignette = serializers.URLField()
+    boatChargingTermsAndConditions = serializers.URLField()
     chatPrivacy = serializers.URLField()
     citypass = serializers.URLField()
     cityPassRequest = serializers.URLField()
