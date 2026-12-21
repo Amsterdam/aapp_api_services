@@ -41,7 +41,7 @@ query($s: String!) {
     }
   }
 }
-
+"""
 
 
 def _search_drupal(query):
