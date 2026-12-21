@@ -20,6 +20,7 @@ User choices or newer verified data override defaults. Refinement is always back
 
 - Start with search. No speculative connection or metadata probes.
 - Inspect tool signatures; never guess inputs. Reuse verified metadata.
+- Reuse loaded tools; discover only missing capabilities. Combine ticket content and editability metadata in the first ticket read.
 - Refresh only after relevant errors or changes. Allow one corrected search.
 - Editability and transition IDs are ticket-specific.
 - Read large saved responses selectively; do not dump or refetch them.
@@ -40,18 +41,20 @@ ORDER BY key ASC
 - Fetch all pages, up to 100 results per page when supported. No count calls.
 - Show links and returned values. ID-only points mean `Onbekend`, not empty.
 - Zero is not empty. Numeric points filters use `cf[10004]`.
+- Apply requested display filters and sorting to cached results without another Jira call; keep the eligibility query unchanged.
 - Ask for a selection; never auto-select. Report pagination failures.
 
 ## 2. Refine together
 
 - Read description, criteria, points, status, type, attachments, comments and links.
-- Check field formats/editability. Fetch only missing or necessary context.
+- Include labels and field formats/editability for summary, description, criteria, points and labels in that read. Fetch only missing or necessary context.
 - Discuss value, scope, rules, risks and verifiable outcomes.
+- Group unresolved questions; do not ask users to reconfirm decisions they have already made.
 - For spikes, agree research bounds; do not add implementation.
 - Preserve evidence and distinguish proposals from decisions.
 - Draft in Dutch using `### User story` and `### Beschrijving`.
 - Put concrete outcomes/deliverables in separate `Acceptatiecriteria`.
-- Require one approved line: `Complexity: low`, `Complexity: medium`, or `Complexity: high`.
+- Require an explicitly approved low, medium or high complexity. Store exactly one corresponding label: `complexity-low`, `complexity-medium`, or `complexity-high`; do not add a complexity line to the description.
 - Ask about missing, invalid or conflicting complexity. Never infer it.
 - Get approval of drafts, complexity and title changes. Reapprove changed scope.
 - Missing/uneditable criteria block saving; never substitute description.
@@ -59,8 +62,9 @@ ORDER BY key ASC
 ## 3. Estimate
 
 - After draft approval, ask developers for positive Fibonacci points.
+- If developers already supplied valid points for the current scope, reuse them; do not ask again or search for benchmarks unless requested.
 - Points measure effort/uncertainty, not hours or delivery routing.
-- Reuse comparisons or search AM/Backend once for similar deliverables.
+- When estimation needs comparisons, reuse known comparisons or search AM/Backend once for concrete similar deliverables, not broad incidental text matches.
 - Require points `IS NOT EMPTY` and `cf[10004] > 0`; Done/Archived are allowed.
 - Retrieve at most five candidates; compare or fetch details for at most two.
 - Explain linked comparisons and uncertainty. Never invent benchmarks.
@@ -68,18 +72,19 @@ ORDER BY key ASC
 
 ## 4. Save and verify
 
-- Re-read description, criteria, points and status. Reconcile concurrent edits.
+- Reuse the initial ticket snapshot during the same uninterrupted, short approval round. Re-read description, criteria, points, labels and status after a pause, resumed session, extended discussion or evidence of concurrent edits; reconcile differences before writing.
 - Save approved fields together; preserve unrelated fields and original evidence.
 - When moving criteria, save/verify them before removing them from description.
 - Transition only `refinement backlog` to actual To Do, after a successful update.
 - Use that ticket's transition ID. Never force intermediate/other statuses.
-- Read back content, complexity, criteria placement, points and status.
+- Perform one final readback after the update and any transition to verify content, the single approved complexity label, criteria placement, points and status.
 - Missing/changed/duplicate complexity blocks completion; never silently correct it.
 - Verify ambiguous writes before retrying. Report unavailable access or transitions.
 - Report verified success or partial failure with the ticket link.
 
 ## 5. Continue
 
-Refresh the full eligibility query after success. Ask for the next ticket.
+After verified success, remove the ticket from the cached list only if it no longer meets eligibility. Preserve requested display filters and sorting, and ask for the next ticket.
+Do not automatically refresh the full query after every ticket. Refresh on request, after a pause/resumed session, or when there is evidence the cached list is stale; use the full eligibility query.
 On partial failure, ask whether to resolve or continue. Respect skips and pauses.
 Never narrow eligibility to backlog or change Jira to hide tickets.
