@@ -36,6 +36,9 @@ class MaintenanceAdmin(admin.ModelAdmin):
         "is_deleted",
     ]
 
+    def has_delete_permission(self, request, obj=None):
+        return False
+
     def changeform_view(self, request, object_id=None, form_url="", extra_context=None):
         try:
             return super().changeform_view(request, object_id, form_url, extra_context)

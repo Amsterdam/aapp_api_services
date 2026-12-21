@@ -50,6 +50,20 @@ class TestMaintenanceAdmin(TestCase):
         )
         self.admin.save_model(self.request, self.maintenance, None, change=True)
 
+    def test_change_page_does_not_offer_delete(self):
+        response = self.client.get(
+            reverse("admin:modules_maintenance_change", args=[self.maintenance.pk])
+        )
+
+        self.assertEqual(response.status_code, 200)
+        self.assertFalse(
+            self.admin.has_delete_permission(self.request, self.maintenance)
+        )
+        self.assertNotContains(
+            response,
+            reverse("admin:modules_maintenance_delete", args=[self.maintenance.pk]),
+        )
+
     def post(self, view="change", expected_status=302, **changes):
         data = {
             "module": self.maintenance.module_id,
