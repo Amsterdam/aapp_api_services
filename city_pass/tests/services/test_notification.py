@@ -1,3 +1,5 @@
+from unittest.mock import patch
+
 from django.utils import timezone
 from model_bakery import baker
 
@@ -77,6 +79,48 @@ class TestNotificationService(ResponsesActivatedAPITestCase):
         self.assertIsNotNone(notification.send_at)
         self.assertEqual(notification.nr_sessions, 2)
         self.assertEqual(ScheduledNotification.objects.count(), 1)
+
+    @patch("core.services.notification_service.BATCH_SIZE", 2)
+    def test_call_ignores_deleted_devices(self):
+        Device.objects.filter(pk__in=[1, 2]).delete()
+        notification = baker.make(Notification, budgets=[], send_at=self.scheduled_for)
+        service = NotificationService()
+
+        service.send(notification)
+
+        scheduled_notification = ScheduledNotification.objects.get()
+        self.assertSetEqual(
+            set(scheduled_notification.devices.values_list("pk", flat=True)),
+            {3, 4, 5},
+        )
+        self.assertTrue(scheduled_notification.is_ready)
+        self.assertEqual(notification.nr_sessions, 3)
+        self.assertEqual(Device.objects.count(), 3)
+
+        Device.objects.filter(pk=3).delete()
+
+        service.send(notification)
+
+        scheduled_notification.refresh_from_db()
+        self.assertSetEqual(
+            set(scheduled_notification.devices.values_list("pk", flat=True)),
+            {4, 5},
+        )
+        self.assertTrue(scheduled_notification.is_ready)
+        self.assertEqual(notification.nr_sessions, 2)
+        self.assertEqual(ScheduledNotification.objects.count(), 1)
+
+    def test_call_ignores_deleted_devices_when_none_remain(self):
+        Device.objects.all().delete()
+        notification = baker.make(Notification, budgets=[], send_at=self.scheduled_for)
+
+        NotificationService().send(notification)
+
+        scheduled_notification = ScheduledNotification.objects.get()
+        self.assertFalse(scheduled_notification.devices.exists())
+        self.assertTrue(scheduled_notification.is_ready)
+        self.assertEqual(notification.nr_sessions, 0)
+        self.assertFalse(Device.objects.exists())
 
     def test_call_budget2(self):
         notification = baker.make(

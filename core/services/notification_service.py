@@ -30,6 +30,7 @@ class NotificationData(NamedTuple):
     - a list of external device ID hashes. Missing device ID records are created
     - a queryset of internal device IDs from the `notification.Device` model,
       for example `Device.objects.values_list("id", flat=True)`. This is processed in batches.
+      IDs for devices that no longer exist are ignored when scheduling.
     """
 
     title: str
@@ -200,17 +201,21 @@ class AbstractNotificationService:
     def _save_scheduled_notification(
         self, internal_device_ids: Iterable[int], instance: ScheduledNotification
     ):
+        """Save the schedule and link only devices that still exist."""
         # Inserting into the Through table is much less memory-intensive than instance.devices.set(devices)
         # Note: previously added devices will not be removed on updates!
         Through = ScheduledNotification.devices.through
         instance.save()
         for batch in chunked(internal_device_ids, BATCH_SIZE):
+            existing_device_ids = Device.objects.filter(pk__in=batch).values_list(
+                "pk", flat=True
+            )
             rows = (
                 Through(
                     schedulednotification_id=instance.id,
                     device_id=device_id,
                 )
-                for device_id in batch
+                for device_id in existing_device_ids
             )
             Through.objects.bulk_create(
                 rows, batch_size=BATCH_SIZE, ignore_conflicts=True
