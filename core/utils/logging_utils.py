@@ -3,10 +3,14 @@ import random
 
 from azure.monitor.opentelemetry import configure_azure_monitor
 from django.conf import settings
+from opentelemetry.instrumentation.django import DjangoInstrumentor
 from opentelemetry.instrumentation.httpx import HTTPXClientInstrumentor
 from opentelemetry.sdk.resources import SERVICE_NAME, Resource
 
 logger = logging.getLogger(__name__)
+
+
+HEALTH_CHECK_OTEL_EXCLUDED_URLS = r".*/[^/]+/health(?:\?.*)?$"
 
 
 class RequestLogSamplingFilter(logging.Filter):
@@ -35,6 +39,9 @@ class RequestLogSamplingFilter(logging.Filter):
         return sample_rate
 
     def filter(self, record):
+        if self._is_health_check_request(record):
+            return False
+
         status_code = getattr(record, "status_code", None)
         try:
             if status_code is not None:
@@ -48,6 +55,18 @@ class RequestLogSamplingFilter(logging.Filter):
 
         # Sample successful requests (status < 400)
         return random.random() < self._sample_rate
+
+    @staticmethod
+    def _is_health_check_request(record) -> bool:
+        if not record.args or not isinstance(record.args[0], str):
+            return False
+
+        request_line_parts = record.args[0].split()
+        if len(request_line_parts) < 2:
+            return False
+
+        request_path = request_line_parts[1].partition("?")[0]
+        return request_path.endswith("/health")
 
 
 def setup_opentelemetry():
@@ -72,12 +91,14 @@ def setup_opentelemetry():
     logger.debug("Setting up OpenTelemetry...")
     instrumentation_options = {
         "azure_sdk": {"enabled": True},
-        "django": {"enabled": True},
+        # Azure Monitor does not forward excluded_urls to the instrumentor.
+        "django": {"enabled": False},
         "psycopg2": {"enabled": settings.ENVIRONMENT_SLUG in ("o", "t")},
         "requests": {"enabled": True},
         "urllib": {"enabled": True},
         "urllib3": {"enabled": True},
-        # "httpx": {"enabled": True},  # Doesn't work via configure_azure_monitor
+        # HTTPX is instrumented explicitly below, not by Azure Monitor as well.
+        "httpx": {"enabled": False},
     }
     configure_azure_monitor(
         connection_string=settings.APPLICATIONINSIGHTS_CONNECTION_STRING,
@@ -86,5 +107,6 @@ def setup_opentelemetry():
         instrumentation_options=instrumentation_options,
         resource=Resource.create({SERVICE_NAME: f"api-{settings.SERVICE_NAME}"}),
     )
+    DjangoInstrumentor().instrument(excluded_urls=HEALTH_CHECK_OTEL_EXCLUDED_URLS)
     HTTPXClientInstrumentor().instrument()
     logger.debug("OpenTelemetry has been enabled!")

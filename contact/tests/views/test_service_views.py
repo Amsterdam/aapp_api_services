@@ -50,6 +50,7 @@ from contact.tests.mock_data.pride import (
     toilets as pride_toilet,
 )
 from core.tests.test_authentication import ResponsesActivatedAPITestCase
+from core.utils.coordinates_utils import rd_to_wgs
 
 
 @override_settings(
@@ -115,6 +116,16 @@ class TestServiceMapsView(ResponsesActivatedAPITestCase):
             sorted(s["title"] for s in response.data),
             sorted(s["title"] for s in expected_services),
         )
+
+    def test_waste_service_maps_include_christmas_trees(self):
+        response = self.client.get(
+            reverse("service-maps"),
+            {"module_source": "waste"},
+            headers=self.api_headers,
+        )
+
+        self.assertEqual(response.status_code, status.HTTP_200_OK)
+        self.assertEqual([service["id"] for service in response.data], [7])
 
     def test_success_get_service_maps_view_invalid(self):
         url = reverse("service-maps")
@@ -236,7 +247,7 @@ class TestServiceMapView(ResponsesActivatedAPITestCase):
                 "icon_label": "drink_water",
                 "url": settings.TAP_URL,
                 "mock": taps.MOCK_DATA,
-                "expected_features": 3,  # one mock tap is outside Amsterdam municipality
+                "expected_features": 5,  # one mock tap is outside Amsterdam municipality
             },
             {
                 "label": "P+R",
@@ -380,22 +391,27 @@ class TestServiceMapView(ResponsesActivatedAPITestCase):
                 if "fontein" in (properties.get("beschrijvi") or "").lower()
                 else "Watertap"
             )
-            expected_coords.append(
-                [properties.get("longitude"), properties.get("latitude")]
-            )
+            if properties.get("longitude") is not None:
+                expected_coords.append(
+                    [properties["longitude"], properties["latitude"]]
+                )
+            else:
+                x, y = tap["geometry"]["coordinates"][0]
+                expected_coords.append(rd_to_wgs(x, y))
 
         self.assertEqual(len(features), len(expected_taps))
         self.assertEqual(
             [f["properties"].get("aapp_title") for f in features],
             expected_titles,
         )
-        self.assertEqual(
-            [f["geometry"].get("coordinates") for f in features],
-            expected_coords,
-        )
 
-        for feature in features:
+        for feature, (expected_longitude, expected_latitude) in zip(
+            features, expected_coords, strict=True
+        ):
             self.assertEqual(feature["geometry"].get("type"), "Point")
+            longitude, latitude = feature["geometry"]["coordinates"]
+            self.assertAlmostEqual(longitude, expected_longitude)
+            self.assertAlmostEqual(latitude, expected_latitude)
             self.assertEqual(feature["properties"].get("aapp_subtitle"), "Drinkwater")
             self.assertIsNone(feature["properties"].get("aapp_address"))
 
@@ -570,6 +586,7 @@ class TestServiceMapView(ResponsesActivatedAPITestCase):
     def test_success_get_service_map_view_christmas_trees(self):
         # Mock the response from the external API
         layer_code = ChristmasTreeData.choices_as_list()[0]["code"]
+        self.assertEqual(layer_code, 45487)
         responses.get(
             f"{settings.MAP_LAYERS_URL}{layer_code}.json",
             json=christmas_trees.MOCK_DATA,
@@ -583,6 +600,13 @@ class TestServiceMapView(ResponsesActivatedAPITestCase):
 
         self.assertEqual(response.status_code, status.HTTP_200_OK)
         self.assertEqual(response.data["layers"], ChristmasTreeLayers.choices_as_list())
+        self.assertEqual(
+            response.data["icons_to_include"]["christmas_tree"]["circle_color"],
+            "#00A03C",
+        )
+        self.assertEqual(
+            response.data["icons_to_include"]["christmas_tree"]["path_color"], "#FFFFFF"
+        )
 
     def test_not_implemented_get_service_map_view(self):
         response = self.client.get(

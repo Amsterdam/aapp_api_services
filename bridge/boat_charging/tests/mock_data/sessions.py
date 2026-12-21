@@ -4,7 +4,10 @@ ACTIVE_SESSION_IDS = [
     "82621518-fc55-4213-8833-39404382f121",
 ]
 COMPLETED_SESSION_ID = "c7d62a24-53fd-4bc4-864e-33545c2c2ccb"
-
+CANCELLED_SESSION_IDS = [
+    "f1e2d3c4-b5a6-7890-1234-56789abcdef0",
+    "75bd25a9-ad17-473f-a19b-d2c65d608e0d",
+]
 
 MOCK_RESPONSE = [
     {
@@ -17,7 +20,9 @@ MOCK_RESPONSE = [
             "desiredAmount": 45.0,
             "createdAt": "2026-06-29T12:09:21.5983604",
             "userEmail": "test@amsterdam.nl",
-        }
+            "vignetNumber": "ABC123",
+            "boatName": "Boaty",
+        },
     },
     {
         "session": {
@@ -30,6 +35,8 @@ MOCK_RESPONSE = [
             "createdAt": "2026-06-29T10:30:04.1035904",
             "locationId": "2c0ccfb795d040e39136b7dd1d25f13e",
             "userEmail": "test@amsterdam.nl",
+            "vignetNumber": "ABC123",
+            "boatName": "Boaty",
             "lastCommandError": "The charge point rejected the start command. Check that the cable is plugged in and try again.",
         },
         "cpmsSession": {
@@ -45,13 +52,6 @@ MOCK_RESPONSE = [
             "city": "Amsterdam",
             "postalCode": "1234 AM",
             "coordinates": {"latitude": "52.327549", "longitude": "4.972519"},
-            "openingTimes": {
-                "twentyfourseven": False,
-                "regularHours": [
-                    {"weekday": 1, "periodBegin": "17:41", "periodEnd": "19:41"},
-                    {"weekday": 6, "periodBegin": "13:41", "periodEnd": "17:41"},
-                ],
-            },
             "availableSockets": 0,
             "totalSockets": 0,
         },
@@ -66,6 +66,8 @@ MOCK_RESPONSE = [
             "desiredAmount": 45.0,
             "createdAt": "2026-06-19T11:49:38.6577696",
             "locationId": "2c0ccfb795d040e39136b7dd1d25f13e",
+            "vignetNumber": "ABC123",
+            "boatName": "Boaty",
             "lastCommandError": "The charge point rejected the start command. Check that the cable is plugged in and try again.",
         },
         "cpmsSession": {
@@ -81,13 +83,6 @@ MOCK_RESPONSE = [
             "city": "Amsterdam",
             "postalCode": "1234 AM",
             "coordinates": {"latitude": "52.327549", "longitude": "4.972519"},
-            "openingTimes": {
-                "twentyfourseven": False,
-                "regularHours": [
-                    {"weekday": 1, "periodBegin": "17:41", "periodEnd": "19:41"},
-                    {"weekday": 6, "periodBegin": "13:41", "periodEnd": "17:41"},
-                ],
-            },
             "availableSockets": 0,
             "totalSockets": 0,
         },
@@ -95,24 +90,54 @@ MOCK_RESPONSE = [
     {
         "session": {
             "uniqueId": COMPLETED_SESSION_ID,
-            "stationId": "VCPS-9XQ21",
-            "socketNumber": "4",
+            "stationId": "VCPS-MULTI",
+            "socketNumber": "2",
             "status": 4,
-            "finalAmount": 12.0,
-            "desiredAmount": 45.0,
-            "createdAt": "2026-06-18T08:11:12.1010101",
+            "finalAmount": 3.12,
+            "desiredAmount": 50.0,
+            "createdAt": "2026-10-19T08:35:40.7800428",
+            "locationId": "a9d9b42ce3eb4d8cbf50bb6aaeaa6357",
+            "userEmail": "j.beekman@amsterdam.nl",
+            "stopReason": "manual",
+            "startRequestedAt": "2026-10-19T08:36:57.3045585",
+            "stopRequestedAt": "2026-10-19T08:55:55.7668886",
+            "vignetNumber": "ABC123",
+            "boatName": "Boaty",
+            "fineClockStartedAt": "2026-10-19T08:37:00",
+            "chargingEndedAt": "2026-10-19T08:55:59.595",
         },
         "cpmsSession": {
-            "startDateTime": "2026-06-18T08:15:12.1010101",
-            "endDateTime": "2026-06-18T09:00:12.1010101",
+            "id": "e39fad3251b04638a569919c217a8d57",
+            "countryCode": "NL",
+            "partyId": "SGM",
+            "startDateTime": "2026-10-19T08:37:00Z",
+            "endDateTime": "2026-10-19T08:55:59.595Z",
+            "kwh": 6.6,
+            "authMethod": "WHITELIST",
+            "locationId": "2c0ccfb795d040e39136b7dd1d25f13e",
+            "evseUid": "VCPS-MULTI-2",
+            "connectorId": "2",
+            "currency": "EUR",
+            "totalCost": {"exclVat": 2.5774},
             "status": "COMPLETED",
-            "kwh": 14.0,
-            "totalCost": {"exclVat": 5.6},
+            "lastUpdated": "2026-10-19T08:55:56.535588Z",
+            "transactionId": "VCPS-MULTI_OCPPJ16_1496",
+        },
+        "location": {
+            "id": "2c0ccfb795d040e39136b7dd1d25f13e",
+            "name": "AmsterdamBoatTest1",
+            "address": "Isolatorweg 178",
+            "city": "Amsterdam",
+            "postalCode": "1234 AM",
+            "coordinates": {"latitude": "52.327549", "longitude": "4.972519"},
+            "tariffId": "NLSGMTRYXYMXMPAOXJFEYLQXIHAYXJPNTOY",
+            "availableSockets": 0,
+            "totalSockets": 0,
         },
     },
     {
         "session": {
-            "uniqueId": "75bd25a9-ad17-473f-a19b-d2c65d608e0d",
+            "uniqueId": CANCELLED_SESSION_IDS[0],
             "stationId": "VCPS-IFZTY",
             "socketNumber": "1",
             "status": 5,
@@ -122,6 +147,8 @@ MOCK_RESPONSE = [
             "locationId": "2c0ccfb795d040e39136b7dd1d25f13e",
             "userEmail": "j.beekman@amsterdam.nl",
             "stopReason": "cancelled",
+            "vignetNumber": "ABC123",
+            "boatName": "Boaty",
         },
         "location": {
             "id": "2c0ccfb795d040e39136b7dd1d25f13e",
@@ -130,13 +157,6 @@ MOCK_RESPONSE = [
             "city": "Amsterdam",
             "postalCode": "1234 AM",
             "coordinates": {"latitude": "52.327549", "longitude": "4.972519"},
-            "openingTimes": {
-                "twentyfourseven": False,
-                "regularHours": [
-                    {"weekday": 1, "periodBegin": "17:41", "periodEnd": "19:41"},
-                    {"weekday": 6, "periodBegin": "13:41", "periodEnd": "17:41"},
-                ],
-            },
             "tariffId": "NLSGMTRYXYMXMPAOXJFEYLQXIHAYXJPNTOY",
             "availableSockets": 0,
             "totalSockets": 0,
@@ -144,7 +164,7 @@ MOCK_RESPONSE = [
     },
     {
         "session": {
-            "uniqueId": "75bd25a9-ad17-473f-a19b-d2c65d608e0d",
+            "uniqueId": CANCELLED_SESSION_IDS[1],
             "stationId": "VCPS-IFZTY",
             "socketNumber": "1",
             "status": 5,
@@ -154,6 +174,8 @@ MOCK_RESPONSE = [
             "locationId": "2c0ccfb795d040e39136b7dd1d25f13e",
             "userEmail": "test-cancelled@amsterdam.nl",
             "stopReason": "cancelled",
+            "vignetNumber": "ABC123",
+            "boatName": "Boaty",
         },
         "location": {
             "id": "2c0ccfb795d040e39136b7dd1d25f13e",
@@ -162,13 +184,6 @@ MOCK_RESPONSE = [
             "city": "Amsterdam",
             "postalCode": "1234 AM",
             "coordinates": {"latitude": "52.327549", "longitude": "4.972519"},
-            "openingTimes": {
-                "twentyfourseven": False,
-                "regularHours": [
-                    {"weekday": 1, "periodBegin": "17:41", "periodEnd": "19:41"},
-                    {"weekday": 6, "periodBegin": "13:41", "periodEnd": "17:41"},
-                ],
-            },
             "tariffId": "NLSGMTRYXYMXMPAOXJFEYLQXIHAYXJPNTOY",
             "availableSockets": 0,
             "totalSockets": 0,

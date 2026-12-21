@@ -1,3 +1,4 @@
+from django import forms
 from django.contrib import admin
 from django.contrib.auth.models import User
 from django.test import RequestFactory, TestCase
@@ -37,6 +38,10 @@ class TestRecycleAdmin(TestCase):
         self.assertEqual(
             form_class.base_fields["closes_time"].widget.format,
             "%H:%M",
+        )
+        self.assertIsInstance(
+            form_class.base_fields["description"].widget,
+            forms.Textarea,
         )
 
     def test_regular_opening_hours_inline_uses_time_picker_widgets(self):

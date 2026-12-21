@@ -1,12 +1,12 @@
 from django import forms
 from django.contrib import admin, messages
-from django.forms.widgets import SplitDateTimeWidget
 from django.http import HttpResponseRedirect
 from django.template.response import TemplateResponse
 from django.urls import path, reverse
 from django.utils import timezone
 from django.utils.translation import ngettext
 
+from modules.admin.widgets import MinuteDateTimeWidget
 from modules.models import Notification, TestDevice
 from modules.services.notification import NotificationService
 
@@ -15,18 +15,7 @@ class NotificationAdminForm(forms.ModelForm):
     class Meta:
         model = Notification
         fields = "__all__"
-
-    def __init__(self, *args, **kwargs):
-        super().__init__(*args, **kwargs)
-
-        send_at_field = self.fields.get("send_at")
-        if send_at_field and isinstance(send_at_field.widget, SplitDateTimeWidget):
-            time_widget = forms.TimeInput(
-                format="%H:%M",
-                attrs={"type": "time"},
-            )
-            time_widget.input_type = "time"
-            send_at_field.widget.widgets[1] = time_widget
+        widgets = {"send_at": MinuteDateTimeWidget}
 
 
 class NotificationAdmin(admin.ModelAdmin):

@@ -3,11 +3,14 @@ import uuid
 from django.db import models
 from django.utils import timezone
 
+from construction_work.models.image_models import BaseImage, BaseImageSource
+
 
 class Project(models.Model):
     """Projects db model"""
 
-    foreign_id = models.BigIntegerField(unique=True)
+    foreign_id = models.BigIntegerField(unique=True, null=True, blank=True)
+    drupal_id = models.BigIntegerField(unique=True, null=True, blank=True)
     active = models.BooleanField(default=True)
     last_seen = models.DateTimeField()
     hidden = models.BooleanField(default=False)
@@ -47,6 +50,7 @@ class ProjectTimelineItem(models.Model):
     title = models.CharField(null=True, blank=True)
     body = models.CharField(null=True, blank=True)
     collapsed = models.BooleanField(null=True, blank=True)
+    source_position = models.PositiveIntegerField(null=True, blank=True)
     parent = models.ForeignKey(
         "self", on_delete=models.CASCADE, null=True, blank=True, related_name="items"
     )  # Recursive relationship
@@ -57,25 +61,6 @@ class ProjectTimelineItem(models.Model):
         blank=True,
         related_name="timeline_items",
     )
-
-
-class BaseImage(models.Model):
-    id = models.IntegerField(primary_key=True)
-    aspectRatio = models.FloatField()
-    alternativeText = models.CharField(null=True, blank=True)
-    image_set = models.IntegerField()
-
-    class Meta:
-        abstract = True
-
-
-class BaseImageSource(models.Model):
-    uri = models.CharField()
-    width = models.IntegerField()
-    height = models.IntegerField()
-
-    class Meta:
-        abstract = True
 
 
 class ProjectImage(BaseImage):
@@ -113,7 +98,6 @@ class ProjectSectionUrl(models.Model):
 
 
 class ProjectContact(models.Model):
-    id = models.FloatField(primary_key=True)
     name = models.CharField(null=True, blank=True)
     email = models.CharField(null=True, blank=True)
     phone = models.CharField(null=True, blank=True)

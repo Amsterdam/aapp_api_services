@@ -1,0 +1,12 @@
+info:
+  name: Egis int
+  type: folder
+  seq: 7
+
+request:
+  auth:
+    type: bearer
+    token: "{{EgisToken}}"
+  variables:
+    - name: egisUrl
+      value: https://api.parkeervergunningen.egisparkingservices.nl

@@ -521,6 +521,22 @@ class TestProjectListForManageView(BaseTestManageView):
 
         self.assert_get_all_projects()
 
+    def test_get_projects_excludes_inactive_projects(self):
+        inactive_project = Project.objects.create(**projects.MOCK_DATA[0])
+        inactive_project.deactivate()
+
+        active_project_data = projects.MOCK_DATA[1].copy()
+        active_project_data["title"] = inactive_project.title
+        active_project = Project.objects.create(**active_project_data)
+
+        self.update_headers_with_editor_data()
+        result = self.client.get(self.api_url, headers=self.api_headers)
+
+        self.assertEqual(result.status_code, 200)
+        self.assertEqual(
+            [project["id"] for project in result.data], [active_project.pk]
+        )
+
     def test_project_article_warning_count(self):
         self.update_headers_with_editor_data()
 

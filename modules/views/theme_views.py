@@ -12,10 +12,9 @@ from tenacity import retry, retry_if_exception_type, stop_after_attempt, wait_fi
 from core.utils.openapi_utils import custom_extend_schema, extend_schema_for_api_key
 from modules.constants import MAPPING
 from modules.exceptions import ReleaseNotFoundException
+from modules.icons import ModuleIconPath
 from modules.models import AppRelease, ReleaseModuleStatus
-from modules.serializers.release_serializers import (
-    ReleaseModuleSerializer,
-)
+from modules.serializers.release_serializers import ReleaseModuleResponseSerializer
 from modules.tests.mock_data import MOCK_DATA
 from modules.utils import VersionQueries
 
@@ -102,8 +101,47 @@ class MijnAmsterdamThemesView(generics.GenericAPIView):
             .order_by("sort_order")
         )
 
-        # use serializer to get themes in same format as other modules, but without content
-        serialized_themes = ReleaseModuleSerializer(theme_statuses, many=True).data
+        theme_statuses_converted = []
+        for theme_status in theme_statuses:
+            module_version = theme_status.module_version
+            module = module_version.module
+            icon_name = module_version.icon
+            module_status = module.status
+            release_status = theme_status.status
+            theme_statuses_converted.append(
+                {
+                    "moduleSlug": module.slug,
+                    "version": module_version.version,
+                    "title": module_version.title,
+                    "description": module_version.description,
+                    "icon": icon_name,
+                    "iconPath": (
+                        ModuleIconPath.get(icon_name, ModuleIconPath["info"])
+                        if icon_name
+                        else ModuleIconPath["info"]
+                    ),
+                    "status": (
+                        ReleaseModuleStatus.Status.INACTIVE
+                        if release_status == ReleaseModuleStatus.Status.INACTIVE
+                        or module_status == ReleaseModuleStatus.Status.INACTIVE
+                        else ReleaseModuleStatus.Status.ACTIVE
+                    ),
+                    "moduleStatus": module_status,
+                    "moduleAppReason": module.app_reason,
+                    "moduleFallbackUrl": module.fallback_url,
+                    "moduleButtonLabel": module.button_label,
+                    "releaseStatus": release_status,
+                    "releaseAppReason": theme_status.app_reason,
+                    "releaseFallbackUrl": theme_status.fallback_url,
+                    "releaseButtonLabel": theme_status.button_label,
+                    "alerts": [],
+                    "sortOrder": theme_status.sort_order,
+                }
+            )
+
+        serialized_themes = ReleaseModuleResponseSerializer(
+            theme_statuses_converted, many=True
+        ).data
 
         response_data = MOCK_DATA  # Replace with actual response
 
