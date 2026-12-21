@@ -185,5 +185,5 @@ shell: check-service
 	$(manage) shell
 
 superuser:
-	# Create a superuser for the Django app
+	# Create a superuser for the Django app.
 	$(manage) createsuperuser --username jeroen --email app@amsterdam.nl
