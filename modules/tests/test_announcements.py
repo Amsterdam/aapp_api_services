@@ -82,6 +82,16 @@ class TestAnnouncementModel(TestCase):
                     announcement.full_clean()
                 self.assertIn("deeplink", error.exception.message_dict)
 
+    def test_malformed_deeplink_is_rejected_by_validation(self):
+        for deeplink in ("not-a-link", "https://amsterdam.nl", "amsterdam://"):
+            with self.subTest(deeplink=deeplink):
+                announcement = self.make_announcement(deeplink=deeplink)
+
+                with self.assertRaises(ValidationError) as error:
+                    announcement.full_clean()
+
+                self.assertEqual(set(error.exception.message_dict), {"deeplink"})
+
     def test_valid_deeplinks_save_with_and_without_html(self):
         for deeplink, html in (
             ("amsterdam://home", None),

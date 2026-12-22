@@ -326,6 +326,7 @@ class Announcement(models.Model):
     deeplink = models.CharField(
         "Deeplink",
         max_length=500,
+        validators=[AappDeeplinkValidator()],
         help_text="Vul een deeplink in. Gebruik 'amsterdam://new-feature' als 'Ontdek wat er nieuw is' pagina wordt gebruikt.",
     )
     link_label = models.CharField("Linklabel", max_length=150, blank=True, null=True)

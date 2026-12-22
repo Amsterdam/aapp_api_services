@@ -3,6 +3,8 @@
 import django.db.models.deletion
 from django.db import migrations, models
 
+import core.validators
+
 
 class Migration(migrations.Migration):
     dependencies = [
@@ -61,6 +63,7 @@ class Migration(migrations.Migration):
                     models.CharField(
                         help_text="Vul een deeplink in. Gebruik 'amsterdam://new-feature' als 'Ontdek wat er nieuw is' pagina wordt gebruikt.",
                         max_length=500,
+                        validators=[core.validators.AappDeeplinkValidator()],
                         verbose_name="Deeplink",
                     ),
                 ),
