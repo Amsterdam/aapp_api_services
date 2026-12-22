@@ -16,9 +16,12 @@ class Command(BaseCommand):
     def handle(self, *args, **options) -> None:
         cutoff = timezone.now() - settings.DEVICE_RETENTION_PERIOD
         with transaction.atomic():
-            _, deleted_counts = (
-                Device.objects.select_for_update().filter(last_seen__lt=cutoff).delete()
+            device_ids = list(
+                Device.objects.select_for_update()
+                .filter(last_seen__lt=cutoff)
+                .values_list("pk", flat=True)
             )
+            _, deleted_counts = Device.objects.filter(pk__in=device_ids).delete()
             # Remove scheduled notifications that no longer have any associated devices
             ScheduledNotification.objects.select_for_update().filter(
                 devices__isnull=True
