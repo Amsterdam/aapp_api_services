@@ -11,6 +11,7 @@
 
 ## Development and validation
 
+- Never commit directly on `main`. Create or use a task branch before committing, including instruction-only and retrospective changes; changes return to `main` through a pull request, not a local merge or direct push. A branch name may be proposed; no fixed naming convention is required unless the task specifies one.
 - Each service has its own settings and production Docker build. The Makefile selects settings through `SERVICE_NAME`; supported services are listed in `ALL_SERVICES`.
 - Prefer the simplest complete, maintainable solution, not the fewest lines. Reuse nearby patterns and keep changes within the approved scope.
 - Cover executable behavior changes with appropriate unit, integration, or contract tests and relevant edge cases. Follow existing test patterns; documentation-only changes do not require invented runtime tests.
