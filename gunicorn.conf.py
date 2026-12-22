@@ -13,7 +13,7 @@ threads = 1
 worker_connections = 500  # async-ready, ignored for sync views
 
 # --- Timeouts ---
-timeout = 30 
+timeout = 30
 graceful_timeout = 60  # uwsgi: worker-reload-mercy = 60
 keepalive = 60
 
