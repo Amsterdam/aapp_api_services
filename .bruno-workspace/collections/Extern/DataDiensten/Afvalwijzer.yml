@@ -1,0 +1,20 @@
+info:
+  name: Afvalwijzer
+  type: http
+  seq: 1
+
+http:
+  method: GET
+  url: https://acc.api.data.amsterdam.nl/v1/afvalwijzer/afvalwijzer/?bagNummeraanduidingId=0457200000204371
+  params:
+    - name: bagNummeraanduidingId
+      value: "0457200000204371"
+      type: query
+  auth: inherit
+
+settings:
+  encodeUrl: true
+  timeout: 0
+  followRedirects: true
+  maxRedirects: 5
+  forwardAuthorizationHeader: false
