@@ -1,6 +1,6 @@
 # --- Networking ---
 bind = "0.0.0.0:8000"
-backlog = 64  # uwsgi: listen = 64
+backlog = 128
 
 # --- Application ---
 chdir = "/app"
@@ -13,9 +13,9 @@ threads = 1
 worker_connections = 500  # async-ready, ignored for sync views
 
 # --- Timeouts ---
-timeout = 30  # uwsgi: harakiri = 30
+timeout = 30 
 graceful_timeout = 60  # uwsgi: worker-reload-mercy = 60
-keepalive = 2
+keepalive = 60
 
 # --- Recycling / memory ---
 max_requests = 5000  # uwsgi: max-requests = 2000
