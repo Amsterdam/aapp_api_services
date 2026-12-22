@@ -34,6 +34,24 @@ class ReleaseModuleResponseSerializer(serializers.Serializer):
     sortOrder = serializers.IntegerField(read_only=True)
 
 
+class AnnouncementResponseSerializer(serializers.Serializer):
+    id = serializers.IntegerField(read_only=True)
+    title = serializers.CharField(read_only=True)
+    icon = serializers.CharField(read_only=True, allow_null=True)
+    deeplink = serializers.CharField(read_only=True, allow_null=True)
+    linkLabel = serializers.CharField(
+        source="link_label", read_only=True, allow_null=True
+    )
+    html = serializers.CharField(read_only=True, allow_null=True)
+    announcementActiveAt = serializers.DateTimeField(
+        source="announcement_active_at", read_only=True
+    )
+    announcementDeactiveAt = serializers.DateTimeField(
+        source="announcement_deactive_at", read_only=True
+    )
+    order = serializers.IntegerField(read_only=True)
+
+
 class AppReleaseSerializer(serializers.Serializer):
     """
     ModuleVersions by release
@@ -54,6 +72,7 @@ class AppReleaseSerializer(serializers.Serializer):
     created = serializers.DateTimeField(read_only=True)
     modified = serializers.DateTimeField(read_only=True)
     modules = ReleaseModuleResponseSerializer(many=True, read_only=True)
+    announcements = AnnouncementResponseSerializer(many=True, read_only=True)
     latestVersion = serializers.CharField(read_only=True, allow_null=True)
     latestReleaseNotes = serializers.CharField(read_only=True, allow_null=True)
 
