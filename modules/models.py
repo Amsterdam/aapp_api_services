@@ -280,12 +280,8 @@ class Announcement(models.Model):
     class Meta:
         verbose_name = "Aankondiging"
         verbose_name_plural = "Aankondigingen"
-        ordering = ["-order", "pk"]
+        ordering = ["sort_order", "pk"]
         constraints = [
-            models.CheckConstraint(
-                condition=models.Q(title__gt=""),
-                name="announcement_title_required",
-            ),
             models.CheckConstraint(
                 condition=models.Q(
                     announcement_deactive_at__gte=models.F("announcement_active_at")
@@ -296,7 +292,7 @@ class Announcement(models.Model):
                 condition=(
                     models.Q(deeplink__isnull=True)
                     | models.Q(deeplink="")
-                    | models.Q(link_label__gt="")
+                    | models.Q(link_label__isnull=False, link_label__gt="")
                 ),
                 name="announcement_deeplink_requires_label",
             ),
@@ -305,7 +301,7 @@ class Announcement(models.Model):
                     models.Q(deeplink__isnull=True)
                     | models.Q(deeplink="")
                     | ~models.Q(deeplink="amsterdam://new-feature")
-                    | models.Q(html__gt="")
+                    | models.Q(html__isnull=False, html__gt="")
                 ),
                 name="announcement_new_feature_requires_html",
             ),
@@ -330,18 +326,16 @@ class Announcement(models.Model):
     deeplink = models.CharField(
         "Deeplink",
         max_length=500,
-        blank=True,
-        null=True,
-        help_text="Vul een deeplink in indien van toepassing. Gebruik 'amsterdam://new-feature' als 'Ontdek wat er nieuw is' pagina wordt gebruikt.",
+        help_text="Vul een deeplink in. Gebruik 'amsterdam://new-feature' als 'Ontdek wat er nieuw is' pagina wordt gebruikt.",
     )
     link_label = models.CharField("Linklabel", max_length=150, blank=True, null=True)
     html = models.TextField("HTML", blank=True, null=True)
     announcement_active_at = models.DateTimeField("Actief vanaf")
     announcement_deactive_at = models.DateTimeField("Inactief vanaf")
-    order = models.IntegerField(
-        "Prioriteit",
+    sort_order = models.IntegerField(
+        "Sorteervolgorde",
         default=0,
-        help_text="Een hoger getal betekent een hogere prioriteit.",
+        help_text="Een lager getal staat hoger in de lijst.",
     )
 
     def clean(self):
@@ -349,6 +343,8 @@ class Announcement(models.Model):
         errors = {}
         if not (self.title or "").strip():
             errors["title"] = "Vul een titel in."
+        if not (self.deeplink or "").strip():
+            errors["deeplink"] = "Vul een deeplink in."
         if (
             self.announcement_active_at
             and self.announcement_deactive_at

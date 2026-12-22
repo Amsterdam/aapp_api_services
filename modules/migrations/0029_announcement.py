@@ -59,10 +59,8 @@ class Migration(migrations.Migration):
                 (
                     "deeplink",
                     models.CharField(
-                        blank=True,
-                        help_text="Vul een deeplink in indien van toepassing. Gebruik 'amsterdam://new-feature' als 'Ontdek wat er nieuw is' pagina wordt gebruikt.",
+                        help_text="Vul een deeplink in. Gebruik 'amsterdam://new-feature' als 'Ontdek wat er nieuw is' pagina wordt gebruikt.",
                         max_length=500,
-                        null=True,
                         verbose_name="Deeplink",
                     ),
                 ),
@@ -82,11 +80,11 @@ class Migration(migrations.Migration):
                     models.DateTimeField(verbose_name="Inactief vanaf"),
                 ),
                 (
-                    "order",
+                    "sort_order",
                     models.IntegerField(
                         default=0,
-                        help_text="Een hoger getal betekent een hogere prioriteit.",
-                        verbose_name="Prioriteit",
+                        help_text="Een lager getal staat hoger in de lijst.",
+                        verbose_name="Sorteervolgorde",
                     ),
                 ),
                 (
@@ -104,12 +102,8 @@ class Migration(migrations.Migration):
             options={
                 "verbose_name": "Aankondiging",
                 "verbose_name_plural": "Aankondigingen",
-                "ordering": ["-order", "pk"],
+                "ordering": ["sort_order", "pk"],
                 "constraints": [
-                    models.CheckConstraint(
-                        condition=models.Q(("title__gt", "")),
-                        name="announcement_title_required",
-                    ),
                     models.CheckConstraint(
                         condition=models.Q(
                             (
@@ -123,7 +117,9 @@ class Migration(migrations.Migration):
                         condition=models.Q(
                             ("deeplink__isnull", True),
                             ("deeplink", ""),
-                            ("link_label__gt", ""),
+                            models.Q(
+                                ("link_label__gt", ""), ("link_label__isnull", False)
+                            ),
                             _connector="OR",
                         ),
                         name="announcement_deeplink_requires_label",
@@ -135,7 +131,7 @@ class Migration(migrations.Migration):
                             models.Q(
                                 ("deeplink", "amsterdam://new-feature"), _negated=True
                             ),
-                            ("html__gt", ""),
+                            models.Q(("html__gt", ""), ("html__isnull", False)),
                             _connector="OR",
                         ),
                         name="announcement_new_feature_requires_html",

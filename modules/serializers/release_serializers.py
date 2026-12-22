@@ -38,7 +38,7 @@ class AnnouncementResponseSerializer(serializers.Serializer):
     id = serializers.IntegerField(read_only=True)
     title = serializers.CharField(read_only=True)
     icon = serializers.CharField(read_only=True, allow_null=True)
-    deeplink = serializers.CharField(read_only=True, allow_null=True)
+    deeplink = serializers.CharField(read_only=True)
     linkLabel = serializers.CharField(
         source="link_label", read_only=True, allow_null=True
     )
@@ -49,7 +49,7 @@ class AnnouncementResponseSerializer(serializers.Serializer):
     announcementDeactiveAt = serializers.DateTimeField(
         source="announcement_deactive_at", read_only=True
     )
-    order = serializers.IntegerField(read_only=True)
+    sortOrder = serializers.IntegerField(source="sort_order", read_only=True)
 
 
 class AppReleaseSerializer(serializers.Serializer):

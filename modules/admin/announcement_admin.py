@@ -13,7 +13,7 @@ class AnnouncementAdmin(admin.ModelAdmin):
         "release",
         "announcement_active_at",
         "announcement_deactive_at",
-        "order",
+        "sort_order",
     ]
     fields = [
         "release",
@@ -24,7 +24,7 @@ class AnnouncementAdmin(admin.ModelAdmin):
         "html",
         "announcement_active_at",
         "announcement_deactive_at",
-        "order",
+        "sort_order",
     ]
 
     def formfield_for_foreignkey(self, db_field, request, **kwargs):

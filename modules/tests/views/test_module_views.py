@@ -105,9 +105,11 @@ class TestReleaseDetailView(BasicAPITestCase):
             Announcement,
             title="All versions",
             icon=None,
+            deeplink="amsterdam://home",
+            link_label="Open",
             announcement_active_at=now - timedelta(days=1),
             announcement_deactive_at=now + timedelta(days=1),
-            order=-1,
+            sort_order=5,
         )
         release_specific = baker.make(
             Announcement,
@@ -118,24 +120,30 @@ class TestReleaseDetailView(BasicAPITestCase):
             html="<p>New feature</p>",
             announcement_active_at=now - timedelta(days=1),
             announcement_deactive_at=now + timedelta(days=1),
-            order=5,
+            sort_order=-1,
         )
         baker.make(
             Announcement,
             title="Other release",
             release=self.release_1,
+            deeplink="amsterdam://home",
+            link_label="Open",
             announcement_active_at=now - timedelta(days=1),
             announcement_deactive_at=now + timedelta(days=1),
         )
         baker.make(
             Announcement,
             title="Not active yet",
+            deeplink="amsterdam://home",
+            link_label="Open",
             announcement_active_at=now + timedelta(days=1),
             announcement_deactive_at=now + timedelta(days=2),
         )
         baker.make(
             Announcement,
             title="No longer active",
+            deeplink="amsterdam://home",
+            link_label="Open",
             announcement_active_at=now - timedelta(days=2),
             announcement_deactive_at=now - timedelta(days=1),
         )
@@ -162,9 +170,10 @@ class TestReleaseDetailView(BasicAPITestCase):
             parse_datetime(announcements[0]["announcementDeactiveAt"]),
             release_specific.announcement_deactive_at,
         )
-        self.assertEqual(announcements[0]["order"], 5)
+        self.assertEqual(announcements[0]["sortOrder"], -1)
+        self.assertNotIn("order", announcements[0])
         self.assertIsNone(announcements[1]["icon"])
-        self.assertEqual(announcements[1]["order"], -1)
+        self.assertEqual(announcements[1]["sortOrder"], 5)
 
     def test_inactive_module(self):
         url = reverse("modules-release-detail", kwargs={"version": "2.0.0"})

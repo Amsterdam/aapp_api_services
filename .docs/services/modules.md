@@ -21,8 +21,8 @@ The modules service provides the Amsterdam App with its module catalogue, releas
 
 - Announcements are managed in the admin and included in a release response when their active interval contains the current time.
 - An announcement can be tied to one release or apply to all releases when no release is selected.
-- The response includes the announcement ID, configured content, optional icon and deeplink, active dates, and integer `order`. Higher `order` values have higher priority.
-- A deeplink requires a link label; `amsterdam://new-feature` also requires HTML content.
+- The response includes the announcement ID, configured content, optional icon, required deeplink, active dates, and integer `sortOrder` (configured as `sort_order` in the backend). Lower values appear first; negative values are allowed.
+- A deeplink and its link label are required; `amsterdam://new-feature` also requires HTML content. Database constraints reject missing labels and missing required HTML even when saving outside the admin.
 
 ## General Notifications
 
