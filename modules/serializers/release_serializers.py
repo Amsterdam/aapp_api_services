@@ -15,6 +15,7 @@ class AlertSerializer(serializers.Serializer):
 
 class ReleaseModuleResponseSerializer(serializers.Serializer):
     moduleSlug = serializers.CharField(read_only=True)
+    isNew = serializers.BooleanField(read_only=True)
     version = serializers.CharField(read_only=True)
     title = serializers.CharField(read_only=True)
     description = serializers.CharField(read_only=True)
