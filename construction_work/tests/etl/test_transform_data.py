@@ -3,6 +3,7 @@ from copy import deepcopy
 from django.test import SimpleTestCase, override_settings
 
 from construction_work.etl.transform_data import (
+    _links,
     _transform_article,
     _transform_contact_content,
     _transform_project,
@@ -377,7 +378,7 @@ class TransformDataTestCase(SimpleTestCase):
                                             "id": 2,
                                             "label": "Meedoen Buikslotermeerplein",
                                             "link": {
-                                                "label": "Meedoen Buikslotermeerplein",
+                                                "label": "Voorbeeldpagina",
                                                 "url": "https://dvo.amsterdam.nl/meedoen-buikslotermeerplein",
                                             },
                                         }
@@ -407,6 +408,22 @@ class TransformDataTestCase(SimpleTestCase):
                 }
             ],
         )
+
+    def test_link_labels_fall_back_to_nested_label(self):
+        url = "https://example.invalid/project"
+        for item_label in ({}, {"label": ""}, {"label": None}, {"label": 123}):
+            with self.subTest(item_label=item_label):
+                self.assertEqual(
+                    _links(
+                        [
+                            {
+                                **item_label,
+                                "link": {"label": "Nested label", "url": url},
+                            }
+                        ]
+                    ),
+                    [{"label": "Nested label", "url": url}],
+                )
 
     def test_no_link_extraction_sections(self):
         project = {

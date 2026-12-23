@@ -7,9 +7,14 @@ from django.contrib.postgres.fields import ArrayField
 from django.db import models, transaction
 from django.db.models import ForeignKey
 from django.forms import ValidationError
+from django.utils import timezone
 
 from core.validators import AappDeeplinkValidator
 from modules.icons import ModuleIconPath
+
+
+class MaintenanceUpdateError(ValidationError):
+    pass
 
 
 class Module(models.Model):
@@ -49,6 +54,11 @@ class Module(models.Model):
         default="Bekijk op Amsterdam.nl",
         help_text="Label voor de knop die naar de fallback URL verwijst.",
     )
+    is_new = models.BooleanField(
+        "Is een nieuwe module",
+        default=False,
+        help_text="Geeft aan of deze module in het overzicht (in de app) een 'nieuw' label krijgt.",
+    )
     is_mams_theme = models.BooleanField(
         "Mijn Amsterdam thema",
         default=False,
@@ -73,9 +83,29 @@ class Module(models.Model):
 
 
 class Maintenance(models.Model):
+    NOTIFICATION_FIELDS = (
+        "notification_center_at",
+        "notification_title",
+        "notification_body",
+    )
+
     class Meta:
         verbose_name = "Onderhoud"
         verbose_name_plural = "Onderhoud"
+        constraints = [
+            models.CheckConstraint(
+                condition=models.Q(notification_center_at__isnull=True)
+                | (~models.Q(notification_body="") & ~models.Q(notification_title="")),
+                name="maintenance_notification_requires_content",
+                violation_error_message="Vul een titel en bericht in bij een aankondigingsdatum.",
+            ),
+            models.CheckConstraint(
+                condition=models.Q(module_alert_at__isnull=True)
+                | (~models.Q(module_alert_body="") & ~models.Q(module_alert_title="")),
+                name="maintenance_alert_requires_content",
+                violation_error_message="Vul een titel en bericht in bij een modulemeldingsdatum.",
+            ),
+        ]
 
     module = models.ForeignKey(Module, on_delete=models.PROTECT)
     notification_center_at = models.DateTimeField(
@@ -131,28 +161,47 @@ class Maintenance(models.Model):
         help_text="Geeft aan of dit onderhoudsrecord is verwijderd en/of onderhoud niet meer actief is.",
     )
 
+    @property
+    def notification_is_locked(self):
+        return bool(
+            self.notification_center_at
+            and self.notification_center_at
+            <= timezone.now() + timezone.timedelta(minutes=1)
+        )
+
+    def notification_changed(self, previous):
+        return previous is None or any(
+            getattr(self, field) != getattr(previous, field)
+            for field in self.NOTIFICATION_FIELDS
+        )
+
+    def validate_update(self, previous=None):
+        if previous and self.module_id != previous.module_id:
+            raise MaintenanceUpdateError(
+                "De module kan na het aanmaken niet worden gewijzigd."
+            )
+        if (
+            previous
+            and previous.notification_is_locked
+            and self.notification_changed(previous)
+        ):
+            raise MaintenanceUpdateError(
+                "De notificatie kan vanaf een minuut voor verzending niet worden gewijzigd."
+            )
+        if self.notification_is_locked and (
+            previous is None
+            or self.notification_center_at != previous.notification_center_at
+        ):
+            raise MaintenanceUpdateError(
+                {
+                    "notification_center_at": "Kies een notificatiedatum die meer dan een minuut in de toekomst ligt."
+                }
+            )
+
     def clean(self):
         super().clean()
-
-        errors = {}
-        if self.notification_center_at and not (self.notification_body or "").strip():
-            errors["notification_body"] = (
-                "Vul een bericht in als een aankondigingsdatum is ingesteld."
-            )
-        if self.notification_center_at and not (self.notification_title or "").strip():
-            errors["notification_title"] = (
-                "Vul een titel in als een aankondigingsdatum is ingesteld."
-            )
-        if self.module_alert_at and not (self.module_alert_body or "").strip():
-            errors["module_alert_body"] = (
-                "Vul een modulemelding in als een datum voor de modulemelding is ingesteld."
-            )
-        if self.module_alert_at and not (self.module_alert_title or "").strip():
-            errors["module_alert_title"] = (
-                "Vul een titel in als een datum voor de modulemelding is ingesteld."
-            )
-        if errors:
-            raise ValidationError(errors)
+        previous = None if self._state.adding else type(self).objects.get(pk=self.pk)
+        self.validate_update(previous)
 
 
 class ModuleVersion(models.Model):
@@ -225,6 +274,95 @@ class AppRelease(models.Model):
 
     def __str__(self):
         return f"Release {self.version} ({self.created.date()})"
+
+
+class Announcement(models.Model):
+    class Meta:
+        verbose_name = "Aankondiging"
+        verbose_name_plural = "Aankondigingen"
+        ordering = ["sort_order", "pk"]
+        constraints = [
+            models.CheckConstraint(
+                condition=models.Q(
+                    announcement_deactive_at__gte=models.F("announcement_active_at")
+                ),
+                name="announcement_valid_dates",
+            ),
+            models.CheckConstraint(
+                condition=(
+                    models.Q(deeplink__isnull=True)
+                    | models.Q(deeplink="")
+                    | models.Q(link_label__isnull=False, link_label__gt="")
+                ),
+                name="announcement_deeplink_requires_label",
+            ),
+            models.CheckConstraint(
+                condition=(
+                    models.Q(deeplink__isnull=True)
+                    | models.Q(deeplink="")
+                    | ~models.Q(deeplink="amsterdam://new-feature")
+                    | models.Q(html__isnull=False, html__gt="")
+                ),
+                name="announcement_new_feature_requires_html",
+            ),
+        ]
+
+    release = models.ForeignKey(
+        AppRelease,
+        on_delete=models.PROTECT,
+        related_name="announcements",
+        verbose_name="Releaseversie",
+        blank=True,
+        null=True,
+    )
+    title = models.CharField("Titel", max_length=255)
+    icon = models.CharField(
+        "Icoon",
+        max_length=100,
+        choices=[(icon, icon) for icon in ModuleIconPath],
+        blank=True,
+        null=True,
+    )
+    deeplink = models.CharField(
+        "Deeplink",
+        max_length=500,
+        validators=[AappDeeplinkValidator()],
+        help_text="Vul een deeplink in. Gebruik 'amsterdam://new-feature' als 'Ontdek wat er nieuw is' pagina wordt gebruikt.",
+    )
+    link_label = models.CharField("Linklabel", max_length=150, blank=True, null=True)
+    html = models.TextField("HTML", blank=True, null=True)
+    announcement_active_at = models.DateTimeField("Actief vanaf")
+    announcement_deactive_at = models.DateTimeField("Inactief vanaf")
+    sort_order = models.IntegerField(
+        "Sorteervolgorde",
+        default=0,
+        help_text="Een lager getal staat hoger in de lijst.",
+    )
+
+    def clean(self):
+        super().clean()
+        errors = {}
+        if not (self.title or "").strip():
+            errors["title"] = "Vul een titel in."
+        if not (self.deeplink or "").strip():
+            errors["deeplink"] = "Vul een deeplink in."
+        if (
+            self.announcement_active_at
+            and self.announcement_deactive_at
+            and self.announcement_deactive_at < self.announcement_active_at
+        ):
+            errors["announcement_deactive_at"] = (
+                "De inactieve datum mag niet vóór de actieve datum liggen."
+            )
+        if self.deeplink and not (self.link_label or "").strip():
+            errors["link_label"] = "Vul een linklabel in bij een deeplink."
+        if self.deeplink == "amsterdam://new-feature" and not (self.html or "").strip():
+            errors["html"] = "Vul HTML in bij de deeplink amsterdam://new-feature."
+        if errors:
+            raise ValidationError(errors)
+
+    def __str__(self):
+        return self.title
 
 
 class ReleaseModuleStatus(models.Model):

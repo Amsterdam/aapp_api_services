@@ -1,7 +1,7 @@
-import logging
 from datetime import date, datetime, time
+from typing import Any
 
-from django.db.models import Max, Q
+from django.db.models import Q
 from django.utils import timezone
 
 from notification.models.notification_models import Device
@@ -11,8 +11,6 @@ from notification.models.waste_guide_models import (
 from notification.models.waste_guide_models import (
     WasteDevice,
 )
-
-logger = logging.getLogger(__name__)
 
 
 class WasteDeviceService:
@@ -66,6 +64,13 @@ class WasteDeviceService:
             updated_at=updated_at,
         )
 
+    def get_unique_bag_nummeraanduiding_ids(self):
+        return (
+            WasteDevice.objects.order_by("bag_nummeraanduiding_id")
+            .values_list("bag_nummeraanduiding_id", flat=True)
+            .distinct()
+        )
+
     def get_outdated_waste_devices(self) -> list[WasteDevice]:
         # add filtering on bag_nummeraanduiding_id to only get devices that are relevant for the notifications
         return list(
@@ -89,11 +94,10 @@ class WasteDeviceService:
     def get_total_rows(self) -> int:
         return self.get_rows_queryset().count()
 
-    def get_rows_without_route_updated_at(self):
-        return WasteDevice.objects.filter(routes_updated_at__isnull=True)
-
-    def get_rowcount_without_route_updated_at(self):
-        return self.get_rows_without_route_updated_at().count()
-
-    def get_latest_route_updated_at(self):
-        return WasteDevice.objects.aggregate(latest=Max("routes_updated_at"))["latest"]
+    def update_rows_by_bag_nummeraanduiding_id(
+        self, bag_nummeraanduiding_id: str, updates: dict[str, Any]
+    ) -> int:
+        updated_rows = WasteDevice.objects.filter(
+            bag_nummeraanduiding_id=bag_nummeraanduiding_id
+        ).update(**updates)
+        return updated_rows

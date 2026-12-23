@@ -17,6 +17,7 @@ class LinksView(generics.RetrieveAPIView):
         "boatChargingInfo": "https://www.amsterdam.nl/elektrische-boot-laden-en-betalen",
         "boatChargingPrivacyStatement": "https://www.amsterdam.nl/privacyverklaring-laden-pleziervaart",
         "boatChargingRequestVignette": "https://www.amsterdam.nl/vaarvignet-aanvragen",
+        "boatChargingTermsAndConditions": "https://www.amsterdam.nl/sites/default/files/2026-12/Algemene-Voorwaarden-Laden-Pleziervaart.pdf",
         "chatPrivacy": "https://www.amsterdam.nl/privacyverklaring-klantcontact-en-dienstverlening",
         "citypass": "https://stadspas.amsterdam.nl/",
         "contactForm": "https://formulieren.amsterdam.nl/TriplEforms/DirectRegelen/formulier/nl-NL/evAmsterdam/contactformulier.aspx",

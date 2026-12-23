@@ -18,7 +18,7 @@ Coordinate one Jira work item from approved intake to a verified GitHub pull req
 
 ### Complexity and repairs
 - Fetch the ticket description and FINAL approved criteria/constraints with approval/version context. Ask PO when no ticket or identifiable approved criteria are supplied.
-- Require exactly one standalone `Complexity: low`, `Complexity: medium`, or `Complexity: high` line and PO agreement. Ask about absent, invalid, duplicate, or conflicting values; never infer complexity.
+- Read the PO-approved complexity from exactly one Jira label: `complexity-low`, `complexity-medium`, or `complexity-high`. For existing briefs without these labels, accept exactly one standalone `Complexity: low`, `Complexity: medium`, or `Complexity: high` line with PO agreement. Ask about absent, invalid, duplicate, or conflicting values; never infer complexity. Label storage does not change routing or repair authorization.
 - Until agreed, all stages are provisionally required and delivery pauses. The agreed routes are:
   - **high**: Story Plan → Developer → Tester.
   - **medium**: Story Plan → Developer; skip Tester.

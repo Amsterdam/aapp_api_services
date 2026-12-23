@@ -22,6 +22,7 @@ description: Learn from closing conversations; improve shared instructions and c
 ## Validate and commit
 
 - Record starting HEAD and tested implementation hash, if supplied. Check scoped whitespace, frontmatter, project-root links, and role/skill consistency; no invented runtime tests for documentation.
+- Check the current branch before staging or committing. Follow the branch/PR rule in [AGENTS.md](/AGENTS.md): if on `main`, create a task branch first; retrospective changes are not an exception. Never reset or rewrite an existing commit without explicit human approval.
 - Require an empty index. Stage only explicit, wholly owned paths; no `git add .`/`git add -A`. Stop on mixed ownership, unrelated staging, or unexpected HEAD/content changes; never unstage others' work.
 - When authorized, load [commit-helper](/.agents/skills/commit-helper/SKILL.md), inspect the staged diff, and commit as `Retrospective: <imperative summary>`. Include `Co-authored-by: Copilot <223556219+Copilot@users.noreply.github.com>` and required trailers. No empty commits, amendments, or history rewriting.
 - Verify subject, parent, and changed paths. In delivery, require ancestry and only authorized instruction Markdown with passed static checks between the tested hash and HEAD; otherwise require fresh applicable validation. Capture HEAD as publication hash.

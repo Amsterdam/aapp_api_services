@@ -12,6 +12,7 @@ The Construction Work service helps Amsterdam residents find information about c
 - Project news, road-work articles, and warnings appear as project updates. Recent updates are shown with project details; update lists can be filtered by project and sorted.
 - Project and article content is periodically imported from the city's DvO source. Missing projects are deactivated; inactive, non-hidden projects unseen for five days are removed. Missing articles are deactivated.
 - Timeline items, including nested siblings, follow the order supplied by DvO.
+- Project section links prefer the DvO item label, falling back to the nested link label when the item label is missing, empty, or not a string.
 - DvO requests affected by rate limiting (HTTP 429), server errors (HTTP 500-599), or connection/time-out errors are retried with backoff, up to three attempts in total.
 - Relative image URLs in `<source srcset>` and `<img src>` attributes in imported project sections, articles, and timeline descriptions are resolved against the DvO host, configured through `DVO_URL` (default: `https://dvo.amsterdam.nl`). Existing absolute URLs are preserved.
 - Contact details are extracted separately from contact-section content. Empty sections left after extraction are omitted; remaining text and media are preserved.
