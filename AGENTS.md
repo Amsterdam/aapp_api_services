@@ -2,6 +2,7 @@
 
 - This is a modular Django REST Framework backend. Treat each top-level service as a separate app; shared settings and utilities belong in `core/`.
 - Keep changes focused and follow nearby patterns. Paginated endpoints must use `core/pagination.py`; address fields must use `core/serializers/address_serializers.py`.
+- Fields for in-app `amsterdam://` destinations must reuse `AappDeeplinkValidator` from [core/validators.py](core/validators.py), as [Notification.deeplink](modules/models.py) does. A plain `CharField` does not validate deeplink format.
 - Use the Python version declared in `pyproject.toml`. Install dependencies in the active virtual environment with `uv pip install -r requirements.txt`; add new packages to `pyproject.toml`. Use `make requirements` only for an intentional dependency upgrade and lockfile/requirements refresh.
 - Run one service at a time: `SERVICE_NAME=<service> make dev`. Generate and apply migrations with `SERVICE_NAME=<service> make migrations` and `SERVICE_NAME=<service> make migrate`.
 - Run tests with `make test`; target a service with `SERVICE_NAME=<service> make test` or test path with `SERVICE_NAME=<service> make run-test pytest <test-path>`.

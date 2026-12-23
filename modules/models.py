@@ -276,6 +276,95 @@ class AppRelease(models.Model):
         return f"Release {self.version} ({self.created.date()})"
 
 
+class Announcement(models.Model):
+    class Meta:
+        verbose_name = "Aankondiging"
+        verbose_name_plural = "Aankondigingen"
+        ordering = ["sort_order", "pk"]
+        constraints = [
+            models.CheckConstraint(
+                condition=models.Q(
+                    announcement_deactive_at__gte=models.F("announcement_active_at")
+                ),
+                name="announcement_valid_dates",
+            ),
+            models.CheckConstraint(
+                condition=(
+                    models.Q(deeplink__isnull=True)
+                    | models.Q(deeplink="")
+                    | models.Q(link_label__isnull=False, link_label__gt="")
+                ),
+                name="announcement_deeplink_requires_label",
+            ),
+            models.CheckConstraint(
+                condition=(
+                    models.Q(deeplink__isnull=True)
+                    | models.Q(deeplink="")
+                    | ~models.Q(deeplink="amsterdam://new-feature")
+                    | models.Q(html__isnull=False, html__gt="")
+                ),
+                name="announcement_new_feature_requires_html",
+            ),
+        ]
+
+    release = models.ForeignKey(
+        AppRelease,
+        on_delete=models.PROTECT,
+        related_name="announcements",
+        verbose_name="Releaseversie",
+        blank=True,
+        null=True,
+    )
+    title = models.CharField("Titel", max_length=255)
+    icon = models.CharField(
+        "Icoon",
+        max_length=100,
+        choices=[(icon, icon) for icon in ModuleIconPath],
+        blank=True,
+        null=True,
+    )
+    deeplink = models.CharField(
+        "Deeplink",
+        max_length=500,
+        validators=[AappDeeplinkValidator()],
+        help_text="Vul een deeplink in. Gebruik 'amsterdam://new-feature' als 'Ontdek wat er nieuw is' pagina wordt gebruikt.",
+    )
+    link_label = models.CharField("Linklabel", max_length=150, blank=True, null=True)
+    html = models.TextField("HTML", blank=True, null=True)
+    announcement_active_at = models.DateTimeField("Actief vanaf")
+    announcement_deactive_at = models.DateTimeField("Inactief vanaf")
+    sort_order = models.IntegerField(
+        "Sorteervolgorde",
+        default=0,
+        help_text="Een lager getal staat hoger in de lijst.",
+    )
+
+    def clean(self):
+        super().clean()
+        errors = {}
+        if not (self.title or "").strip():
+            errors["title"] = "Vul een titel in."
+        if not (self.deeplink or "").strip():
+            errors["deeplink"] = "Vul een deeplink in."
+        if (
+            self.announcement_active_at
+            and self.announcement_deactive_at
+            and self.announcement_deactive_at < self.announcement_active_at
+        ):
+            errors["announcement_deactive_at"] = (
+                "De inactieve datum mag niet vóór de actieve datum liggen."
+            )
+        if self.deeplink and not (self.link_label or "").strip():
+            errors["link_label"] = "Vul een linklabel in bij een deeplink."
+        if self.deeplink == "amsterdam://new-feature" and not (self.html or "").strip():
+            errors["html"] = "Vul HTML in bij de deeplink amsterdam://new-feature."
+        if errors:
+            raise ValidationError(errors)
+
+    def __str__(self):
+        return self.title
+
+
 class ReleaseModuleStatus(models.Model):
     class Meta:
         """Constraints"""

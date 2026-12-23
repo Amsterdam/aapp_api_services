@@ -17,6 +17,13 @@ The modules service provides the Amsterdam App with its module catalogue, releas
 - The published date marks when a release stops being a pre-release; the deprecated date signals that users should update; and the unpublished date marks when users must update before continuing to use the app.
 - Mijn Amsterdam themes are provided for a selected release separately from the general module list. Only themes with relevant content are included. Note: these themes are not yet used in the frontend.
 
+## Announcements
+
+- Announcements are managed in the admin and included in a release response when their active interval contains the current time.
+- An announcement can be tied to one release or apply to all releases when no release is selected.
+- The response includes the announcement ID, configured content, optional icon, required deeplink, active dates, and integer `sortOrder` (configured as `sort_order` in the backend). Lower values appear first; negative values are allowed.
+- A deeplink and its link label are required. The admin validates in-app links against the supported `amsterdam://` format; `amsterdam://new-feature` also requires HTML content. Database constraints reject missing labels and missing required HTML even when saving outside the admin.
+
 ## General Notifications
 
 - General notifications can be scheduled with a title and message, and may link either to a URL or an in-app destination, but not both.

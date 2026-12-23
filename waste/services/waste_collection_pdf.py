@@ -43,8 +43,8 @@ class WasteCollectionPDFService(WasteCollectionAbstractService):
         for item in validated_data:
             if item.get("basisroutetypeCode") not in ["BIJREST", "GROFAFSPR"]:
                 dates = self.get_dates_for_waste_item(item)
-                for date in dates:
-                    waste_collection_by_date.setdefault(date, []).append(
+                for collection_date in dates:
+                    waste_collection_by_date.setdefault(collection_date, []).append(
                         item.get("code")
                     )
                     code_label_list.append(
