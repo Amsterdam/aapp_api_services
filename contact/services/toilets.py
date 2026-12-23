@@ -23,6 +23,24 @@ class ToiletService(ServiceAbstract):
         super().__init__()
         self.image_url = settings.PUBLIC_TOILET_IMAGE_BASE_URL
 
+    def get_sync_features(self) -> list[Dict[str, Any]]:
+        """Fetch the complete source FeatureCollection for durable storage."""
+        response = self._make_request()
+        if response is None:
+            raise ValueError("Toilet source returned no response")
+        try:
+            collection = response.json()
+        except (TypeError, ValueError) as error:
+            raise ValueError("Toilet source returned invalid JSON") from error
+
+        if (
+            not isinstance(collection, dict)
+            or collection.get("type") != "FeatureCollection"
+            or not isinstance(collection.get("features"), list)
+        ):
+            raise ValueError("Toilet source returned an incomplete FeatureCollection")
+        return collection["features"]
+
     def get_full_data(self) -> Dict[str, Any]:
         """
         Returns a dictionary containing:

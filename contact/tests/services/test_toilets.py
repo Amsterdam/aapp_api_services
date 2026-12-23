@@ -26,6 +26,39 @@ class ToiletServiceTest(ResponsesActivatedAPITestCase):
         self.assertEqual(full_data["icons_to_include"], None)
         self.assertEqual(full_data["data"]["type"], "FeatureCollection")
 
+    def test_get_sync_features_returns_source_features(self):
+        responses.get(settings.PUBLIC_TOILET_URL, json=toilets.MOCK_DATA)
+
+        self.assertEqual(
+            self.service.get_sync_features(), toilets.MOCK_DATA["features"]
+        )
+
+    def test_get_sync_features_accepts_empty_feature_collection(self):
+        responses.get(
+            settings.PUBLIC_TOILET_URL,
+            json={"type": "FeatureCollection", "features": []},
+        )
+
+        self.assertEqual(self.service.get_sync_features(), [])
+
+    def test_get_sync_features_rejects_missing_or_malformed_collection_data(self):
+        for collection in (
+            {},
+            {"type": "FeatureCollection"},
+            {"type": "FeatureCollection", "features": None},
+            {"type": "Feature", "features": []},
+        ):
+            with self.subTest(collection=collection):
+                responses.get(settings.PUBLIC_TOILET_URL, json=collection)
+                with self.assertRaises(ValueError):
+                    self.service.get_sync_features()
+
+    def test_get_sync_features_rejects_invalid_json(self):
+        responses.get(settings.PUBLIC_TOILET_URL, body="not json")
+
+        with self.assertRaises(ValueError):
+            self.service.get_sync_features()
+
     def test_construct_opening_hours_both(self):
         properties = {
             "Dagen_geopend": "ma - di - wo - do - vr - za - zo",
