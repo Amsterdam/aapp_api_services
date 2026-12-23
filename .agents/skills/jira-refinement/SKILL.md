@@ -37,6 +37,7 @@ AND status NOT IN ("Done", "Archief", "Testing")
 ORDER BY key ASC
 ```
 
+- Exclude tickets in `Done`, `Archief` or `Testing`.
 - Request key, summary, type, status and points only. Use compact output.
 - Fetch all pages, up to 100 results per page when supported. No count calls.
 - Show links and returned values. ID-only points mean `Onbekend`, not empty.

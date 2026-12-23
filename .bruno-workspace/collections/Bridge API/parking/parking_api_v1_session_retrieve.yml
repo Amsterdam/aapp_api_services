@@ -1,0 +1,76 @@
+info:
+  name: parking_api_v1_session_retrieve
+  type: http
+  seq: 33
+  tags:
+    - parking
+
+http:
+  method: GET
+  url: "{{baseUrl}}/parking/api/v1/session/:parking_session_id"
+  headers:
+    - name: SSP-Access-Token
+      value: "{{access-token}}"
+    - name: X-Api-Key
+      value: "{{apiKey}}"
+  params:
+    - name: parking_session_id
+      value: "1010"
+      type: path
+  auth:
+    type: apikey
+    key: X-Api-Key
+    value: "{{apiKey}}"
+    placement: header
+
+settings:
+  encodeUrl: true
+  timeout: 0
+  followRedirects: true
+  maxRedirects: 5
+  forwardAuthorizationHeader: true
+
+examples:
+  - name: 200 Response
+    request:
+      url: "{{baseUrl}}/parking/api/v1/sessions"
+      method: GET
+      headers:
+        - name: SSP-Access-Token
+          value: ""
+        - name: X-Api-Key
+          value: "{{apiKey}}"
+    response:
+      status: 200
+      statusText: OK
+      headers:
+        - name: Content-Type
+          value: application/json
+      body:
+        type: json
+        data: |-
+          {
+              "start_date_time": "",
+              "end_date_time": "",
+              "vehicle_id": "",
+              "status": "ACTIVE",
+              "ps_right_id": "",
+              "visitor_name": "",
+              "remaining_time": 0,
+              "report_code": "",
+              "payment_zone_id": "",
+              "payment_zone_name": "",
+              "parking_machine": "",
+              "created_date_time": "",
+              "parking_cost": {
+                "value": 0,
+                "currency": ""
+              },
+              "is_cancelled": false,
+              "time_balance_applicable": false,
+              "money_balance_applicable": false,
+              "no_endtime": false,
+              "is_paid": false,
+              "can_edit": false
+          }
+docs: Get parking session details by parking session ID from SSP API
