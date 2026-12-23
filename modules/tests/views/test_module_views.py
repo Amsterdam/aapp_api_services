@@ -3,12 +3,19 @@ from datetime import timedelta
 from django.core.cache import cache
 from django.urls import reverse
 from django.utils import timezone
+from django.utils.dateparse import parse_datetime
 from freezegun import freeze_time
 from model_bakery import baker
 
 from core.tests.test_authentication import BasicAPITestCase, BasicInternalAPITestCase
 from modules.icons import ModuleIconPath
-from modules.models import AppRelease, Maintenance, Module, ReleaseModuleStatus
+from modules.models import (
+    Announcement,
+    AppRelease,
+    Maintenance,
+    Module,
+    ReleaseModuleStatus,
+)
 
 
 class TestReleaseDetailView(BasicAPITestCase):
@@ -16,8 +23,8 @@ class TestReleaseDetailView(BasicAPITestCase):
         super().setUp()
         cache.clear()
 
-        self.module_1 = baker.make(Module, slug="module-1")
-        self.module_2 = baker.make(Module, slug="module-2")
+        self.module_1 = baker.make(Module, slug="module-1", is_new=True)
+        self.module_2 = baker.make(Module, slug="module-2", is_new=False)
 
         self.module_1_version_1 = baker.make(
             "modules.ModuleVersion",
@@ -59,6 +66,7 @@ class TestReleaseDetailView(BasicAPITestCase):
         response = self.client.get(url, headers=self.api_headers)
         self.assertEqual(response.status_code, 200)
         self.assertEqual(response.data["version"], "2.10.0")
+        self.assertIs(response.data["modules"][0]["isNew"], True)
         self.assertEqual(
             response.data["modules"][0]["iconPath"],
             ModuleIconPath[self.module_1_version_2.icon],
@@ -86,8 +94,86 @@ class TestReleaseDetailView(BasicAPITestCase):
         self.assertEqual(len(response.data["modules"]), 2)
         self.assertEqual(response.data["modules"][0]["moduleSlug"], "module-1")
         self.assertEqual(response.data["modules"][0]["status"], 1)
+        self.assertIs(response.data["modules"][0]["isNew"], True)
         self.assertEqual(response.data["modules"][1]["moduleSlug"], "module-2")
         self.assertEqual(response.data["modules"][1]["status"], 1)
+        self.assertIs(response.data["modules"][1]["isNew"], False)
+
+    def test_release_includes_active_announcements_for_release_and_all_versions(self):
+        now = timezone.now()
+        all_versions = baker.make(
+            Announcement,
+            title="All versions",
+            icon=None,
+            deeplink="amsterdam://home",
+            link_label="Open",
+            announcement_active_at=now - timedelta(days=1),
+            announcement_deactive_at=now + timedelta(days=1),
+            sort_order=5,
+        )
+        release_specific = baker.make(
+            Announcement,
+            title="Release specific",
+            release=self.release_2,
+            deeplink="amsterdam://new-feature",
+            link_label="Discover",
+            html="<p>New feature</p>",
+            announcement_active_at=now - timedelta(days=1),
+            announcement_deactive_at=now + timedelta(days=1),
+            sort_order=-1,
+        )
+        baker.make(
+            Announcement,
+            title="Other release",
+            release=self.release_1,
+            deeplink="amsterdam://home",
+            link_label="Open",
+            announcement_active_at=now - timedelta(days=1),
+            announcement_deactive_at=now + timedelta(days=1),
+        )
+        baker.make(
+            Announcement,
+            title="Not active yet",
+            deeplink="amsterdam://home",
+            link_label="Open",
+            announcement_active_at=now + timedelta(days=1),
+            announcement_deactive_at=now + timedelta(days=2),
+        )
+        baker.make(
+            Announcement,
+            title="No longer active",
+            deeplink="amsterdam://home",
+            link_label="Open",
+            announcement_active_at=now - timedelta(days=2),
+            announcement_deactive_at=now - timedelta(days=1),
+        )
+
+        response = self.client.get(
+            reverse("modules-release-detail", kwargs={"version": "2.0.0"})
+        )
+
+        self.assertEqual(response.status_code, 200)
+        announcements = response.data["announcements"]
+        self.assertEqual(
+            [announcement["id"] for announcement in announcements],
+            [release_specific.pk, all_versions.pk],
+        )
+        self.assertEqual(announcements[0]["title"], "Release specific")
+        self.assertEqual(announcements[0]["deeplink"], "amsterdam://new-feature")
+        self.assertEqual(announcements[0]["linkLabel"], "Discover")
+        self.assertEqual(announcements[0]["html"], "<p>New feature</p>")
+        self.assertEqual(
+            parse_datetime(announcements[0]["announcementActiveAt"]),
+            release_specific.announcement_active_at,
+        )
+        self.assertEqual(
+            parse_datetime(announcements[0]["announcementDeactiveAt"]),
+            release_specific.announcement_deactive_at,
+        )
+        self.assertEqual(announcements[0]["sortOrder"], -1)
+        self.assertNotIn("order", announcements[0])
+        self.assertIsNone(announcements[1]["icon"])
+        self.assertEqual(announcements[1]["sortOrder"], 5)
 
     def test_inactive_module(self):
         url = reverse("modules-release-detail", kwargs={"version": "2.0.0"})
@@ -179,6 +265,8 @@ class TestReleaseDetailView(BasicAPITestCase):
             Maintenance,
             module=self.module_1,
             module_alert_at=now - timedelta(minutes=1),
+            module_alert_title="Cancelled maintenance",
+            module_alert_body="Cancelled announcement",
             module_offline_at=now - timedelta(minutes=1),
             is_deleted=True,
         )
@@ -186,6 +274,8 @@ class TestReleaseDetailView(BasicAPITestCase):
             Maintenance,
             module=self.module_1,
             module_alert_at=now + timedelta(days=1),
+            module_alert_title="Future maintenance",
+            module_alert_body="Future announcement",
         )
 
         response = self.client.get(

@@ -13,7 +13,7 @@ from core.authentication import InternalAPIKeyAuthentication
 from core.utils.openapi_utils import custom_extend_schema, extend_schema_for_api_key
 from modules.exceptions import ReleaseNotFoundException
 from modules.icons import ModuleIconPath
-from modules.models import AppRelease, Maintenance, ReleaseModuleStatus
+from modules.models import Announcement, AppRelease, Maintenance, ReleaseModuleStatus
 from modules.serializers.release_serializers import (
     DEFAULT_DATE_FORMAT,
     AppReleaseSerializer,
@@ -213,6 +213,7 @@ class ReleaseDetailView(generics.GenericAPIView):
 
         return {
             "moduleSlug": module_obj.slug,
+            "isNew": module_obj.is_new,
             "version": module_version.version,
             "title": module_version.title,
             "description": module_version.description,
@@ -235,6 +236,13 @@ class ReleaseDetailView(generics.GenericAPIView):
             self.get_module_data(module, maintenance_by_module, now)
             for module in modules
         ]
+
+    def get_announcements(self, release, now):
+        return Announcement.objects.filter(
+            Q(release__isnull=True) | Q(release=release),
+            announcement_active_at__lte=now,
+            announcement_deactive_at__gte=now,
+        )
 
     @custom_extend_schema(
         success_response=AppReleaseSerializer,
@@ -264,6 +272,7 @@ class ReleaseDetailView(generics.GenericAPIView):
             "created": release.created,
             "modified": release.modified,
             "modules": self.get_modules_data(modules, maintenance_by_module, now),
+            "announcements": self.get_announcements(release, now),
             "latestVersion": self.get_latest_version(release),
             "latestReleaseNotes": self.get_latest_release_notes(release),
         }

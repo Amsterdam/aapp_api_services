@@ -281,7 +281,7 @@ def _section_type(indication: Any, heading: str) -> str | None:
 
 
 def _links(items: Any) -> list[dict[str, str]]:
-    """Extract link URLs and labels from link-list items."""
+    """Extract link URLs, preferring item labels over nested link labels."""
     links = []
     for item in items or []:
         if not isinstance(item, Mapping):
@@ -289,7 +289,9 @@ def _links(items: Any) -> list[dict[str, str]]:
         link = item.get("link")
         if not isinstance(link, Mapping):
             continue
-        label = link.get("label")
+        label = item.get("label")
+        if not isinstance(label, str) or not label:
+            label = link.get("label")
         url = link.get("url")
         if isinstance(label, str) and isinstance(url, str):
             links.append({"label": label, "url": url})

@@ -1,4 +1,5 @@
 from datetime import datetime, timedelta
+from unittest.mock import patch
 
 from django.core.management import call_command
 from django.test import TransactionTestCase, override_settings
@@ -17,7 +18,8 @@ class UpdateScheduledNotificationsTest(TransactionTestCase):
         super().setUp()
         self.firebase_paths = apply_init_firebase_patches()
 
-    def test_push_scheduled_notification(self):
+    @patch("notification.crud.PushService")
+    def test_push_scheduled_notification(self, push_service):
         scheduled_date = datetime.now() - timedelta(days=1)
         devices = baker.make(Device, _quantity=2)
         baker.make(
@@ -25,12 +27,14 @@ class UpdateScheduledNotificationsTest(TransactionTestCase):
             scheduled_for=scheduled_date,
             devices=devices,
             is_ready=True,
+            make_push=False,
         )
 
         call_command("pushschedulednotifications", "--test-mode")
 
         self.assertEqual(ScheduledNotification.objects.count(), 0)
         self.assertEqual(Notification.objects.count(), 2)
+        push_service.assert_not_called()
 
     def test_push_no_scheduled_notification(self):
         scheduled_date_future = datetime.now() + timedelta(days=1)
