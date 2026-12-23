@@ -16,8 +16,8 @@ class TestReleaseDetailView(BasicAPITestCase):
         super().setUp()
         cache.clear()
 
-        self.module_1 = baker.make(Module, slug="module-1")
-        self.module_2 = baker.make(Module, slug="module-2")
+        self.module_1 = baker.make(Module, slug="module-1", is_new=True)
+        self.module_2 = baker.make(Module, slug="module-2", is_new=False)
 
         self.module_1_version_1 = baker.make(
             "modules.ModuleVersion",
@@ -59,6 +59,7 @@ class TestReleaseDetailView(BasicAPITestCase):
         response = self.client.get(url, headers=self.api_headers)
         self.assertEqual(response.status_code, 200)
         self.assertEqual(response.data["version"], "2.10.0")
+        self.assertIs(response.data["modules"][0]["isNew"], True)
         self.assertEqual(
             response.data["modules"][0]["iconPath"],
             ModuleIconPath[self.module_1_version_2.icon],
@@ -86,8 +87,10 @@ class TestReleaseDetailView(BasicAPITestCase):
         self.assertEqual(len(response.data["modules"]), 2)
         self.assertEqual(response.data["modules"][0]["moduleSlug"], "module-1")
         self.assertEqual(response.data["modules"][0]["status"], 1)
+        self.assertIs(response.data["modules"][0]["isNew"], True)
         self.assertEqual(response.data["modules"][1]["moduleSlug"], "module-2")
         self.assertEqual(response.data["modules"][1]["status"], 1)
+        self.assertIs(response.data["modules"][1]["isNew"], False)
 
     def test_inactive_module(self):
         url = reverse("modules-release-detail", kwargs={"version": "2.0.0"})

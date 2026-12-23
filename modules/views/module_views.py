@@ -213,6 +213,7 @@ class ReleaseDetailView(generics.GenericAPIView):
 
         return {
             "moduleSlug": module_obj.slug,
+            "isNew": module_obj.is_new,
             "version": module_version.version,
             "title": module_version.title,
             "description": module_version.description,

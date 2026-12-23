@@ -54,6 +54,11 @@ class Module(models.Model):
         default="Bekijk op Amsterdam.nl",
         help_text="Label voor de knop die naar de fallback URL verwijst.",
     )
+    is_new = models.BooleanField(
+        "Is een nieuwe module",
+        default=False,
+        help_text="Geeft aan of deze module in het overzicht (in de app) een 'nieuw' label krijgt.",
+    )
     is_mams_theme = models.BooleanField(
         "Mijn Amsterdam thema",
         default=False,

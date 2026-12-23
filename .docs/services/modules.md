@@ -5,6 +5,7 @@ The modules service provides the Amsterdam App with its module catalogue, releas
 ## Module Catalogue and Availability
 
 - Each app module has a stable identifier and versioned presentation details, such as its title, description, and icon.
+- Release responses include an `isNew` flag for each module, controlled in the admin, so the app can show a 'nieuw' label in the module overview.
 - A module can be active or inactive across the app, and its status can also differ in a particular app release. A module is available only when both statuses are active.
 - Inactive modules and release-specific module entries require a reason that can be shown in the app. A fallback link and its button label can also be provided.
 
