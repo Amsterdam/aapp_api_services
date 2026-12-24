@@ -33,6 +33,22 @@ class ServiceAbstract:
         response = self._make_request()
         return response.json().get("features", []) if response is not None else []
 
+    def get_complete_geojson_items(self) -> list[Dict[str, Any]]:
+        """Fetches a complete GeoJSON FeatureCollection or rejects the response."""
+        response = self._make_request()
+        try:
+            collection = response.json()
+        except (TypeError, ValueError) as error:
+            raise ValueError("Source returned invalid JSON") from error
+
+        if (
+            not isinstance(collection, dict)
+            or collection.get("type") != "FeatureCollection"
+            or not isinstance(collection.get("features"), list)
+        ):
+            raise ValueError("Source returned an incomplete FeatureCollection")
+        return collection["features"]
+
     @retry(
         stop=stop_after_attempt(3),
         wait=wait_fixed(2),
