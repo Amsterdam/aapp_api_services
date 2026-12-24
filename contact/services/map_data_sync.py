@@ -5,7 +5,6 @@ from datetime import datetime, timedelta
 from typing import Callable
 
 from django.db import transaction
-from django.db.models import QuerySet
 from django.utils import timezone
 
 from contact.models import MapDatasetSyncState, MapMarker
@@ -34,7 +33,7 @@ class DatasetConfig:
 
 
 def _fetch_toilet_features() -> list[dict]:
-    return ToiletService().get_sync_features()
+    return ToiletService().get_complete_geojson_items()
 
 
 DEFAULT_DATASETS = (
@@ -44,60 +43,6 @@ DEFAULT_DATASETS = (
         fetch_features=_fetch_toilet_features,
     ),
 )
-
-
-def _is_position(value: object) -> bool:
-    return (
-        isinstance(value, list)
-        and len(value) >= 2
-        and all(
-            isinstance(coordinate, (int, float))
-            and not isinstance(coordinate, bool)
-            and math.isfinite(coordinate)
-            for coordinate in value
-        )
-    )
-
-
-def _valid_coordinates(coordinates: object, depth: int) -> bool:
-    if depth == 0:
-        return _is_position(coordinates)
-    return (
-        isinstance(coordinates, list)
-        and bool(coordinates)
-        and all(_valid_coordinates(item, depth - 1) for item in coordinates)
-    )
-
-
-def _valid_geometry(geometry: object) -> bool:
-    if not isinstance(geometry, dict):
-        return False
-    geometry_type = geometry.get("type")
-    if geometry_type == "GeometryCollection":
-        geometries = geometry.get("geometries")
-        return isinstance(geometries, list) and all(
-            _valid_geometry(item) for item in geometries
-        )
-
-    depth = _GEOMETRY_COORDINATE_DEPTHS.get(geometry_type)
-    if depth is None:
-        return False
-    coordinates = geometry.get("coordinates")
-    if not _valid_coordinates(coordinates, depth):
-        return False
-    if geometry_type == "LineString":
-        return len(coordinates) >= 2
-    if geometry_type == "MultiLineString":
-        return all(len(line) >= 2 for line in coordinates)
-    if geometry_type == "Polygon":
-        return all(len(ring) >= 4 and ring[0] == ring[-1] for ring in coordinates)
-    if geometry_type == "MultiPolygon":
-        return all(
-            len(ring) >= 4 and ring[0] == ring[-1]
-            for polygon in coordinates
-            for ring in polygon
-        )
-    return True
 
 
 def validate_features(features: object) -> list[dict]:
@@ -143,15 +88,73 @@ def validate_features(features: object) -> list[dict]:
 def sync_map_data(
     datasets: tuple[DatasetConfig, ...] | list[DatasetConfig] = DEFAULT_DATASETS,
     now: datetime | None = None,
-) -> None:
-    """Synchronize each configured dataset in an isolated transaction."""
+) -> list[str]:
+    """Synchronize every dataset and return the labels that failed."""
     sync_time = now or timezone.now()
+    failed_datasets = []
     for dataset in datasets:
-        _sync_dataset(dataset, sync_time)
+        if not _sync_dataset(dataset, sync_time):
+            failed_datasets.append(dataset.label)
     _log_stale_datasets(datasets, sync_time)
+    return failed_datasets
 
 
-def _sync_dataset(dataset: DatasetConfig, sync_time: datetime) -> None:
+def _is_position(value: object) -> bool:
+    if not isinstance(value, list) or not 2 <= len(value) <= 3:
+        return False
+    longitude, latitude = value[:2]
+    if not all(
+        isinstance(coordinate, (int, float))
+        and not isinstance(coordinate, bool)
+        and math.isfinite(coordinate)
+        for coordinate in value
+    ):
+        return False
+    return -180 <= longitude <= 180 and -90 <= latitude <= 90
+
+
+def _valid_coordinates(coordinates: object, depth: int) -> bool:
+    if depth == 0:
+        return _is_position(coordinates)
+    return (
+        isinstance(coordinates, list)
+        and bool(coordinates)
+        and all(_valid_coordinates(item, depth - 1) for item in coordinates)
+    )
+
+
+def _valid_geometry(geometry: object) -> bool:
+    if not isinstance(geometry, dict):
+        return False
+    geometry_type = geometry.get("type")
+    if geometry_type == "GeometryCollection":
+        geometries = geometry.get("geometries")
+        return isinstance(geometries, list) and all(
+            _valid_geometry(item) for item in geometries
+        )
+
+    depth = _GEOMETRY_COORDINATE_DEPTHS.get(geometry_type)
+    if depth is None:
+        return False
+    coordinates = geometry.get("coordinates")
+    if not _valid_coordinates(coordinates, depth):
+        return False
+    if geometry_type == "LineString":
+        return len(coordinates) >= 2
+    if geometry_type == "MultiLineString":
+        return all(len(line) >= 2 for line in coordinates)
+    if geometry_type == "Polygon":
+        return all(len(ring) >= 4 and ring[0] == ring[-1] for ring in coordinates)
+    if geometry_type == "MultiPolygon":
+        return all(
+            len(ring) >= 4 and ring[0] == ring[-1]
+            for polygon in coordinates
+            for ring in polygon
+        )
+    return True
+
+
+def _sync_dataset(dataset: DatasetConfig, sync_time: datetime) -> bool:
     try:
         features = validate_features(dataset.fetch_features())
         _apply_dataset(dataset, features, sync_time)
@@ -160,41 +163,60 @@ def _sync_dataset(dataset: DatasetConfig, sync_time: datetime) -> None:
             "Failed to synchronize map dataset",
             extra={"dataset": dataset.label},
         )
+        return False
+    return True
 
 
 def _apply_dataset(
     dataset: DatasetConfig, features: list[dict], sync_time: datetime
 ) -> None:
-    source_ids = []
     with transaction.atomic():
-        for feature in features:
-            source_id = feature["source_id"]
-            source_ids.append(source_id)
-            MapMarker.objects.update_or_create(
-                dataset_label=dataset.label,
-                source_id=source_id,
-                defaults={
-                    "source_url": dataset.source_url,
-                    "geometry": feature["geometry"],
-                    "properties": feature["properties"],
-                    "updated_at": sync_time,
-                    "deleted": False,
-                },
+        sync_state, _ = MapDatasetSyncState.objects.get_or_create(
+            dataset_label=dataset.label,
+            defaults={"last_successful_sync": None},
+        )
+        sync_state = MapDatasetSyncState.objects.select_for_update().get(
+            pk=sync_state.pk
+        )
+        if (
+            sync_state.last_successful_sync is not None
+            and sync_time < sync_state.last_successful_sync
+        ):
+            raise ValueError(
+                f"Fetched snapshot for {dataset.label} predates its last successful sync"
             )
 
-        stale_markers: QuerySet[MapMarker] = MapMarker.objects.filter(
+        MapMarker.objects.bulk_create(
+            [
+                MapMarker(
+                    dataset_label=dataset.label,
+                    source_id=feature["source_id"],
+                    source_url=dataset.source_url,
+                    geometry=feature["geometry"],
+                    properties=feature["properties"],
+                    updated_at=sync_time,
+                    deleted=False,
+                )
+                for feature in features
+            ],
+            update_conflicts=True,
+            update_fields=[
+                "source_url",
+                "geometry",
+                "properties",
+                "updated_at",
+                "deleted",
+            ],
+            unique_fields=["dataset_label", "source_id"],
+        )
+
+        MapMarker.objects.filter(
             dataset_label=dataset.label,
             deleted=False,
             updated_at__lte=sync_time - STALE_AFTER,
-        )
-        if source_ids:
-            stale_markers = stale_markers.exclude(source_id__in=source_ids)
-        stale_markers.update(deleted=True)
-
-        MapDatasetSyncState.objects.update_or_create(
-            dataset_label=dataset.label,
-            defaults={"last_successful_sync": sync_time},
-        )
+        ).update(deleted=True)
+        sync_state.last_successful_sync = sync_time
+        sync_state.save(update_fields=["last_successful_sync"])
 
 
 def _log_stale_datasets(
@@ -202,11 +224,11 @@ def _log_stale_datasets(
 ) -> None:
     stale_before = sync_time - STALE_AFTER
     for dataset in datasets:
-        state = MapDatasetSyncState.objects.filter(dataset_label=dataset.label).first()
-        if state is None or state.last_successful_sync is None:
-            last_successful_sync = None
-        else:
-            last_successful_sync = state.last_successful_sync
+        last_successful_sync = (
+            MapDatasetSyncState.objects.filter(dataset_label=dataset.label)
+            .values_list("last_successful_sync", flat=True)
+            .first()
+        )
 
         if last_successful_sync is None or last_successful_sync < stale_before:
             logger.error(
