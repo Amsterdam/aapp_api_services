@@ -1,7 +1,7 @@
 # Contact service
 
 The Contact service owns reusable marker storage for service-map datasets. The
-`sync_map_data` Django management command currently synchronizes only the public
+`syncmapdata` Django management command currently synchronizes only the public
 toilet dataset; an external scheduler is responsible for invoking it daily.
 
 Each configured dataset is fetched and validated as a complete GeoJSON
