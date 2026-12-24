@@ -109,30 +109,28 @@ class MapDataSyncTest(TestCase):
         )
         failing_dataset = dataset("broken", [feature("new")])
         successful_dataset = dataset("good", [feature("good-marker")])
-        original_state_update = MapDatasetSyncState.objects.update_or_create
+        MapDatasetSyncState.objects.create(dataset_label="broken")
+        original_state_save = MapDatasetSyncState.save
 
-        def fail_after_broken_write(dataset_label, defaults):
-            result = original_state_update(
-                dataset_label=dataset_label,
-                defaults=defaults,
-            )
-            if dataset_label == "broken":
+        def fail_after_broken_write(state, *args, **kwargs):
+            if state.dataset_label == "broken":
                 raise RuntimeError("failed to record dataset success")
-            return result
+            return original_state_save(state, *args, **kwargs)
 
         with (
             self.assertLogs("contact.services.map_data_sync", level="ERROR") as logs,
             patch.object(
-                MapDatasetSyncState.objects,
-                "update_or_create",
-                side_effect=fail_after_broken_write,
+                MapDatasetSyncState,
+                "save",
+                new=fail_after_broken_write,
             ),
         ):
-            sync_map_data(
+            failed = sync_map_data(
                 [failing_dataset, successful_dataset],
                 now=now,
             )
 
+        self.assertEqual(failed, ["broken"])
         self.assertTrue(any("broken" in message for message in logs.output))
         original.refresh_from_db()
         self.assertEqual(original.properties, {"name": "unchanged"})
@@ -140,8 +138,8 @@ class MapDataSyncTest(TestCase):
             MapMarker.objects.filter(dataset_label="broken", source_id="new").exists()
         )
         self.assertFalse(original.deleted)
-        self.assertFalse(
-            MapDatasetSyncState.objects.filter(dataset_label="broken").exists()
+        self.assertIsNone(
+            MapDatasetSyncState.objects.get(dataset_label="broken").last_successful_sync
         )
         self.assertTrue(
             MapMarker.objects.filter(
