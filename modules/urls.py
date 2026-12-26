@@ -1,5 +1,5 @@
 from django.urls import path
-
+from modules.views.search_view import search
 from core.urls import get_admin_paths, get_swagger_paths
 from core.views.health_views import HealthCheckView
 from modules.views.module_views import AppReleaseListView, ReleaseDetailView
@@ -30,6 +30,10 @@ urlpatterns = [
         MijnAmsterdamThemesView.as_view(),
         name="modules-themes-list",
     ),
+        path(
+            BASE_PATH + "/search",
+            search, 
+            name="module-search"),
 ]
 
 urlpatterns += get_swagger_paths(BASE_PATH)

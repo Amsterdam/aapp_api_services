@@ -64,6 +64,13 @@ class Module(models.Model):
         default=False,
         help_text="Geeft aan of dit een thema van Mijn Amsterdam is.",
     )
+    deeplink = models.CharField(
+        max_length=500,
+        blank=True,
+        null=True,
+        validators=[AappDeeplinkValidator()],
+        help_text="Deeplink URL voor de module",
+    )
 
     def __str__(self):
         return f"{self.slug} ({self.get_status_display()})"
