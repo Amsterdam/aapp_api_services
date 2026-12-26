@@ -24,5 +24,5 @@
 
 ## Shared learning
 
-- At the end of completed work or an explicit retrospective request, load the [retrospective skill](/.agents/skills/retrospective/SKILL.md). 
+- At the end of completed work or an explicit retrospective request, load the [retrospective skill](/.agents/skills/retrospective/SKILL.md) and complete its review and outcome report. If already loaded, reuse it but review the newly completed work; loading alone does not complete a retrospective.
 - Keep reusable lessons in shared repository instructions, not private memory. Wait until implementation/validation agents have stopped before editing.

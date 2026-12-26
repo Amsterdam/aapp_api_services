@@ -1,5 +1,7 @@
 from core.settings.base import *  # isort:skip
 
+from datetime import timedelta
+
 SERVICE_NAME = "notification"
 INSTALLED_APPS += [
     "notification.apps.NotificationsConfig",
@@ -45,5 +47,9 @@ APPEND_SLASH = True
 # Firebase will accept a maximum of 500 messages as the same time, but sends them all in parallel.
 # In order to prevent threadpool exhaustion we take a lower limit on concurrency
 MAX_FIREBASE_WORKERS = 10
+
+DEVICE_RETENTION_PERIOD = timedelta(
+    days=int(os.getenv("DEVICE_RETENTION_PERIOD", "365"))
+)
 
 STATIC_URL = "/notification/static/"
