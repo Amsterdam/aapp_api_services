@@ -22,6 +22,11 @@ class TapServiceTest(ResponsesActivatedAPITestCase):
         self.assertEqual(full_data["icons_to_include"], TapIcons.choices_as_dict())
         self.assertEqual(len(full_data["data"]["features"]), 5)
 
+    def test_get_items(self):
+        responses.get(settings.TAP_URL, json=taps.MOCK_DATA)
+        items = self.service.get_items()
+        self.assertEqual(len(items), 5)
+
     def test_filter_data(self):
         # Test that filter_data correctly filters taps based on the provided filters
         taps_data = taps.MOCK_DATA["features"]
