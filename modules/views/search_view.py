@@ -14,6 +14,7 @@ from rest_framework.response import Response
 
 from modules.models import Module
 
+
 def _search_modules(query):
     print(f"[modules] zoeken op slug/status/deeplink: {query!r}")
     modules = Module.objects.filter(
@@ -22,9 +23,7 @@ def _search_modules(query):
         | Q(deeplink__icontains=query)
     )
     results = [
-        {"url": m.deeplink, "description": m.slug}
-        for m in modules
-        if m.deeplink
+        {"url": m.deeplink, "description": m.slug} for m in modules if m.deeplink
     ]
     print(f"[modules] {len(results)} resultaten")
     return results
@@ -100,5 +99,7 @@ def search(request):
 
         results = modules_results + drupal_results
 
-    print(f"[search] retourneer {len(results)}: eerste={results[0] if results else None}")
+    print(
+        f"[search] retourneer {len(results)}: eerste={results[0] if results else None}"
+    )
     return Response({"results": results})

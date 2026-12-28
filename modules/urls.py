@@ -30,10 +30,7 @@ urlpatterns = [
         MijnAmsterdamThemesView.as_view(),
         name="modules-themes-list",
     ),
-        path(
-            BASE_PATH + "/search",
-            search, 
-            name="module-search"),
+    path(BASE_PATH + "/search", search, name="module-search"),
 ]
 
 urlpatterns += get_swagger_paths(BASE_PATH)

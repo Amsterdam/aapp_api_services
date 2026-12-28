@@ -1,6 +1,7 @@
 import pytest
 from modules.models import Module
 
+
 @pytest.mark.django_db
 def test_module_search_returns_deeplink():
     Module.objects.create(
