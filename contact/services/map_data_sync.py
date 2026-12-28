@@ -8,6 +8,7 @@ from django.db import transaction
 from django.utils import timezone
 
 from contact.models import MapDatasetSyncState, MapMarker
+from contact.services.taps import TapService
 from contact.services.toilets import ToiletService
 
 logger = logging.getLogger(__name__)
@@ -36,11 +37,20 @@ def _fetch_toilet_features() -> list[dict]:
     return ToiletService().get_items()
 
 
+def _fetch_tap_features() -> list[dict]:
+    return TapService().get_items()
+
+
 DEFAULT_DATASETS = (
     DatasetConfig(
         label="toilets",
         source_url=ToiletService.data_url,
         fetch_features=_fetch_toilet_features,
+    ),
+    DatasetConfig(
+        label="taps",
+        source_url=TapService.data_url,
+        fetch_features=_fetch_tap_features,
     ),
 )
 
@@ -53,6 +63,7 @@ def sync_map_data(
     sync_time = now or timezone.now()
     failed_datasets = []
     for dataset in datasets:
+        logger.info(f"Synchronizing dataset: {dataset.label}")
         if not _sync_dataset(dataset, sync_time):
             failed_datasets.append(dataset.label)
     _log_stale_datasets(datasets, sync_time)

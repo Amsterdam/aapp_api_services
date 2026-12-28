@@ -87,6 +87,31 @@ class TapService(ServiceAbstract):
 
         return full_data
 
+    def get_items(self) -> list[dict]:
+        all_taps = self.get_complete_geojson_items()
+        taps = self.filter_data(all_taps)
+
+        full_tap_data = []
+
+        for tap in taps:
+            properties = tap.get("properties", {}) or {}
+            custom_properties = self.get_custom_properties(properties)
+            new_properties = {**properties, **custom_properties}
+
+            # TODO: When out of MVP stage: implement a way to store all available properties in a database,
+            # so that filters can be made on them and properties for the frontend can be selected.
+            full_tap_data.append(
+                {
+                    "id": int(tap.get("id").split(".")[1]),
+                    "type": tap.get("type"),
+                    "geometry": tap_geometry_from_properties(
+                        properties, tap.get("geometry")
+                    ),
+                    "properties": new_properties,
+                }
+            )
+        return full_tap_data
+
     def filter_data(self, data: list[Dict[str, Any]]) -> list[Dict[str, Any]]:
         """
         We only want to return taps that are within the municipality of Amsterdam, so we filter data based on the "plaats" property,
