@@ -53,7 +53,7 @@ services:
     <<: *base-app
     environment:
       <<: *base-app-env
-      DJANGO_SETTINGS_MODULE: "${SERVICE_NAME}.settings.local"
+      DJANGO_SETTINGS_MODULE: "${SERVICE_NAME}.settings.local" 
       APPLICATIONINSIGHTS_CONNECTION_STRING: "${CONN_STRING:-}"
       API_AUTH_TOKENS: insecure1,insecure2,insecure3
       API_AUTH_TOKENS_INTERNAL: secret-key-1,secret-key-2
@@ -82,7 +82,7 @@ services:
     image: ${REGISTRY:-localhost:5000}/${REPOSITORY:-ams-aapp}/${SERVICE_NAME}:${VERSION:-latest}
     environment:
       <<: *base-app-env
-      DJANGO_SETTINGS_MODULE: "${SERVICE_NAME}.settings.local" # tijdelijk van otap naar local, omdat de otap settings niet in de image zitten
+      DJANGO_SETTINGS_MODULE: "${SERVICE_NAME}.settings.${SETTINGS_MODULE:-otap}" # In plaats van hardcoded local. Lokaal schakelen met SETTINGS_MODULE=local.
       DRUPAL_URL: ${DRUPAL_URL}      
     command: /app/deploy/docker-run-async.sh
 
