@@ -30,6 +30,20 @@ class ToiletService(ServiceAbstract):
         - properties_to_include: properties to include and their order
         - data: list of toilets with selected and custom properties
         """
+
+        full_toilet_data = self.get_items()
+        full_data = self.build_response_payload(
+            items=full_toilet_data,
+            filters=ToiletFilters,
+            layers=ToiletLayers,
+            properties_to_include=ToiletProperties,
+            list_property=LIST_PROPERTY,
+        )
+
+        return full_data
+
+    def get_items(self):
+        """Retrieve the full list of toilet items with custom properties."""
         toilets = self.get_geojson_items()
 
         full_toilet_data = []
@@ -50,16 +64,7 @@ class ToiletService(ServiceAbstract):
                     "properties": new_properties,
                 }
             )
-
-        full_data = self.build_response_payload(
-            items=full_toilet_data,
-            filters=ToiletFilters,
-            layers=ToiletLayers,
-            properties_to_include=ToiletProperties,
-            list_property=LIST_PROPERTY,
-        )
-
-        return full_data
+        return full_toilet_data
 
     def get_custom_properties(self, properties: Dict[str, Any]) -> Dict[str, Any]:
         """

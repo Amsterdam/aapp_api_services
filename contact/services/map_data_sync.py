@@ -33,7 +33,7 @@ class DatasetConfig:
 
 
 def _fetch_toilet_features() -> list[dict]:
-    return ToiletService().get_complete_geojson_items()
+    return ToiletService().get_items()
 
 
 DEFAULT_DATASETS = (
@@ -43,6 +43,31 @@ DEFAULT_DATASETS = (
         fetch_features=_fetch_toilet_features,
     ),
 )
+
+
+def sync_map_data() -> list[str]:
+    """Synchronize every dataset and return the labels that failed."""
+    sync_time = timezone.now()
+    datasets = DEFAULT_DATASETS
+    failed_datasets = []
+    for dataset in datasets:
+        if not _sync_dataset(dataset, sync_time):
+            failed_datasets.append(dataset.label)
+    _log_stale_datasets(datasets, sync_time)
+    return failed_datasets
+
+
+def _sync_dataset(dataset: DatasetConfig, sync_time: datetime) -> bool:
+    try:
+        features = validate_features(dataset.fetch_features())
+        _apply_dataset(dataset, features, sync_time)
+    except Exception:
+        logger.exception(
+            "Failed to synchronize map dataset",
+            extra={"dataset": dataset.label},
+        )
+        return False
+    return True
 
 
 def validate_features(features: object) -> list[dict]:
@@ -83,20 +108,6 @@ def validate_features(features: object) -> list[dict]:
             }
         )
     return validated
-
-
-def sync_map_data(
-    datasets: tuple[DatasetConfig, ...] | list[DatasetConfig] = DEFAULT_DATASETS,
-    now: datetime | None = None,
-) -> list[str]:
-    """Synchronize every dataset and return the labels that failed."""
-    sync_time = now or timezone.now()
-    failed_datasets = []
-    for dataset in datasets:
-        if not _sync_dataset(dataset, sync_time):
-            failed_datasets.append(dataset.label)
-    _log_stale_datasets(datasets, sync_time)
-    return failed_datasets
 
 
 def _is_position(value: object) -> bool:
@@ -151,19 +162,6 @@ def _valid_geometry(geometry: object) -> bool:
             for polygon in coordinates
             for ring in polygon
         )
-    return True
-
-
-def _sync_dataset(dataset: DatasetConfig, sync_time: datetime) -> bool:
-    try:
-        features = validate_features(dataset.fetch_features())
-        _apply_dataset(dataset, features, sync_time)
-    except Exception:
-        logger.exception(
-            "Failed to synchronize map dataset",
-            extra={"dataset": dataset.label},
-        )
-        return False
     return True
 
 
