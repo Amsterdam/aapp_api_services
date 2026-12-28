@@ -25,6 +25,7 @@ class ModuleAdmin(admin.ModelAdmin, ModuleAdminMixin):
         "button_label",
         "is_new",
         "is_mams_theme",
+        "deeplink",
     ]
     inlines = [ModuleVersionInline]
     actions = None

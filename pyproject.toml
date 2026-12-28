@@ -60,6 +60,7 @@ dependencies = [
   "responses",
   "amsterdam-django-oidc>=0.2.0",
   "respx",
+  "pydantic>=2",
 ]
 
 [tool.pytest.ini_options]
