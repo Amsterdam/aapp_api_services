@@ -1,8 +1,9 @@
 from django.urls import path
-from modules.views.search_view import search
+
 from core.urls import get_admin_paths, get_swagger_paths
 from core.views.health_views import HealthCheckView
 from modules.views.module_views import AppReleaseListView, ReleaseDetailView
+from modules.views.search_view import search
 from modules.views.theme_views import MijnAmsterdamThemesView
 
 BASE_PATH = "modules/api/v1"
