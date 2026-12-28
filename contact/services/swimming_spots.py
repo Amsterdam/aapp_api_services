@@ -72,7 +72,11 @@ class SwimmingSpotService(ServiceAbstract):
 
         for swimming_spot in swimming_spots:
             # get properties and add custom properties with prefix to avoid conflicts with original properties,
-            properties = swimming_spot.get("properties", {}) or {}
+            properties = swimming_spot.get("properties")
+            if properties is None:
+                properties = {}
+            elif not isinstance(properties, dict):
+                raise ValueError("Swimming spot properties must be an object or null")
             custom_properties = self.get_custom_properties(properties)
             new_properties = {**properties, **custom_properties}
 

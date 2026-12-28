@@ -94,7 +94,11 @@ class TapService(ServiceAbstract):
         full_tap_data = []
 
         for tap in taps:
-            properties = tap.get("properties", {}) or {}
+            properties = tap.get("properties")
+            if properties is None:
+                properties = {}
+            elif not isinstance(properties, dict):
+                raise ValueError("Tap properties must be an object or null")
             custom_properties = self.get_custom_properties(properties)
             new_properties = {**properties, **custom_properties}
 

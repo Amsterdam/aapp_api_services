@@ -1,6 +1,8 @@
 from datetime import timedelta
 from unittest.mock import Mock, patch
 
+import responses
+from django.conf import settings
 from django.test import TestCase
 from django.utils import timezone
 
@@ -10,6 +12,7 @@ from contact.services.map_data_sync import (
     DatasetConfig,
     sync_map_data,
 )
+from contact.tests.mock_data import swimming_spots
 
 
 def feature(source_id: str) -> dict:
@@ -262,8 +265,41 @@ class MapDataSyncTest(TestCase):
         self.assertCountEqual(stale_errors, ["stale", "null", "never"])
 
     def test_default_configuration_contains_necessary_datasets(self):
-
         self.assertEqual(
             [configured.label for configured in DEFAULT_DATASETS],
             ["toilets", "taps", "swimming_spots"],
+        )
+
+    @responses.activate
+    def test_default_swimming_spot_dataset_stores_enriched_fixture(self):
+        responses.get(
+            settings.PUBLIC_SWIMMING_SPOT_URL,
+            json=swimming_spots.MOCK_DATA,
+        )
+        swimming_spot_dataset = next(
+            configured
+            for configured in DEFAULT_DATASETS
+            if configured.label == "swimming_spots"
+        )
+        source_feature = swimming_spots.MOCK_DATA["features"][0]
+
+        failed_datasets = sync_map_data(
+            [swimming_spot_dataset],
+            now=timezone.now(),
+        )
+
+        self.assertEqual(failed_datasets, [])
+        marker = MapMarker.objects.get(
+            dataset_label="swimming_spots",
+            source_id=str(source_feature["id"]),
+        )
+        self.assertEqual(marker.geometry, source_feature["geometry"])
+        self.assertEqual(
+            marker.properties,
+            {
+                **source_feature["properties"],
+                "aapp_title": "Nieuwe Meer - zuidoever",
+                "aapp_subtitle": "Officiële buitenzwemplek",
+                "aapp_icon_type": "outdoor_spot",
+            },
         )
