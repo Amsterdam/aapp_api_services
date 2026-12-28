@@ -1,5 +1,6 @@
 from django.core.exceptions import ValidationError
 from django.db import models
+from django.utils import timezone
 
 
 class WeekDay(models.IntegerChoices):
@@ -129,3 +130,34 @@ class OpeningHoursException(OpeningHourAbstract):
         if self.description:
             return f"{self.description} ({date})"
         return date
+
+
+class MapMarker(models.Model):
+    """A marker imported from a configured map data source."""
+
+    dataset_label = models.CharField(max_length=100)
+    source_id = models.CharField(max_length=255)
+    source_url = models.CharField(max_length=2000)
+    geometry = models.JSONField()
+    properties = models.JSONField()
+    created_at = models.DateTimeField(auto_now_add=True)
+    updated_at = models.DateTimeField(default=timezone.now)
+    deleted = models.BooleanField(default=False)
+
+    class Meta:
+        constraints = [
+            models.UniqueConstraint(
+                fields=["dataset_label", "source_id"],
+                name="unique_map_marker_source_per_dataset",
+            )
+        ]
+
+    def __str__(self):
+        return f"{self.dataset_label}:{self.source_id}"
+
+
+class MapDatasetSyncState(models.Model):
+    """Records the last complete successful synchronization per dataset."""
+
+    dataset_label = models.CharField(max_length=100, unique=True)
+    last_successful_sync = models.DateTimeField(null=True, blank=True)

@@ -61,6 +61,29 @@ class ToiletService(ServiceAbstract):
 
         return full_data
 
+    def get_items(self):
+        toilets = self.get_complete_geojson_items()
+
+        full_toilet_data = []
+
+        for toilet in toilets:
+            # get properties and add custom properties with prefix to avoid conflicts with original properties,
+            properties = toilet.get("properties", {}) or {}
+            custom_properties = self.get_custom_properties(properties)
+            new_properties = {**properties, **custom_properties}
+
+            # TODO: When out of MVP stage: implement a way to store all available properties in a database,
+            # so that filters can be made on them and properties for the frontend can be selected.
+            full_toilet_data.append(
+                {
+                    "id": toilet.get("id"),
+                    "type": toilet.get("type"),
+                    "geometry": toilet.get("geometry"),
+                    "properties": new_properties,
+                }
+            )
+        return full_toilet_data
+
     def get_custom_properties(self, properties: Dict[str, Any]) -> Dict[str, Any]:
         """
         Returns a dictionary of custom properties for a toilet, using a prefix to avoid conflicts.
