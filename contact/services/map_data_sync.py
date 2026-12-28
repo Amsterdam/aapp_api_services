@@ -45,10 +45,12 @@ DEFAULT_DATASETS = (
 )
 
 
-def sync_map_data() -> list[str]:
+def sync_map_data(
+    datasets: tuple[DatasetConfig, ...] | list[DatasetConfig] = DEFAULT_DATASETS,
+    now: datetime | None = None,
+) -> list[str]:
     """Synchronize every dataset and return the labels that failed."""
-    sync_time = timezone.now()
-    datasets = DEFAULT_DATASETS
+    sync_time = now or timezone.now()
     failed_datasets = []
     for dataset in datasets:
         if not _sync_dataset(dataset, sync_time):
