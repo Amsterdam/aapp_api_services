@@ -5,7 +5,11 @@ from django.test import TestCase
 from django.utils import timezone
 
 from contact.models import MapDatasetSyncState, MapMarker
-from contact.services.map_data_sync import DatasetConfig, sync_map_data
+from contact.services.map_data_sync import (
+    DEFAULT_DATASETS,
+    DatasetConfig,
+    sync_map_data,
+)
 
 
 def feature(source_id: str) -> dict:
@@ -26,6 +30,23 @@ def dataset(label: str, features: list[dict]) -> DatasetConfig:
 
 
 class MapDataSyncTest(TestCase):
+    def test_success(self):
+        now = timezone.now()
+        datasets = [
+            dataset("toilets", [feature("1")]),
+            dataset("taps", [feature("1"), feature("2")]),
+        ]
+        sync_map_data(datasets, now=now)
+        self.assertTrue(
+            MapMarker.objects.filter(dataset_label="toilets", source_id="1").exists()
+        )
+        self.assertTrue(
+            MapMarker.objects.filter(dataset_label="taps", source_id="1").exists()
+        )
+        self.assertTrue(
+            MapMarker.objects.filter(dataset_label="taps", source_id="2").exists()
+        )
+
     def test_inserts_and_updates_markers_and_refreshes_timestamp(self):
         first_run = timezone.now() - timedelta(days=2)
         sync_map_data([dataset("toilets", [feature("1")])], now=first_run)
@@ -234,9 +255,8 @@ class MapDataSyncTest(TestCase):
         self.assertEqual(len(stale_errors), 3)
         self.assertCountEqual(stale_errors, ["stale", "null", "never"])
 
-    def test_default_configuration_contains_only_toilets(self):
-        from contact.services.map_data_sync import DEFAULT_DATASETS
+    def test_default_configuration_contains_toilets_and_taps(self):
 
         self.assertEqual(
-            [configured.label for configured in DEFAULT_DATASETS], ["toilets"]
+            [configured.label for configured in DEFAULT_DATASETS], ["toilets", "taps"]
         )
