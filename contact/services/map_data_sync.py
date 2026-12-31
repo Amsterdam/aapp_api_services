@@ -8,6 +8,7 @@ from django.db import transaction
 from django.utils import timezone
 
 from contact.models import MapDatasetSyncState, MapMarker
+from contact.services.swimming_spots import SwimmingSpotService
 from contact.services.taps import TapService
 from contact.services.toilets import ToiletService
 
@@ -41,6 +42,10 @@ def _fetch_tap_features() -> list[dict]:
     return TapService().get_items()
 
 
+def _fetch_swimming_spot_features() -> list[dict]:
+    return SwimmingSpotService().get_items()
+
+
 DEFAULT_DATASETS = (
     DatasetConfig(
         label="toilets",
@@ -51,6 +56,11 @@ DEFAULT_DATASETS = (
         label="taps",
         source_url=TapService.data_url,
         fetch_features=_fetch_tap_features,
+    ),
+    DatasetConfig(
+        label="swimming_spots",
+        source_url=SwimmingSpotService.data_url,
+        fetch_features=_fetch_swimming_spot_features,
     ),
 )
 

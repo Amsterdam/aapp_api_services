@@ -68,7 +68,11 @@ class ToiletService(ServiceAbstract):
 
         for toilet in toilets:
             # get properties and add custom properties with prefix to avoid conflicts with original properties,
-            properties = toilet.get("properties", {}) or {}
+            properties = toilet.get("properties")
+            if properties is None:
+                properties = {}
+            elif not isinstance(properties, dict):
+                raise ValueError("Toilet properties must be an object or null")
             custom_properties = self.get_custom_properties(properties)
             new_properties = {**properties, **custom_properties}
 

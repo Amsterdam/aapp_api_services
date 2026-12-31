@@ -33,6 +33,16 @@ class SwimmingSpotServiceTest(ResponsesActivatedAPITestCase):
         )
         self.assertEqual(full_data["data"]["type"], "FeatureCollection")
 
+    def test_get_items(self):
+        responses.get(settings.PUBLIC_SWIMMING_SPOT_URL, json=swimming_spots.MOCK_DATA)
+
+        items = self.service.get_items()
+
+        self.assertEqual(
+            len(items),
+            len(swimming_spots.MOCK_DATA["features"]),
+        )
+
     def test_get_custom_properties(self):
         properties = {
             "Naam_locatie": "Nieuwe Meer - zuidoever",

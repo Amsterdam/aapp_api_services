@@ -65,6 +65,33 @@ class SwimmingSpotService(ServiceAbstract):
 
         return full_data
 
+    def get_items(self) -> list[dict]:
+        swimming_spots = self.get_complete_geojson_items()
+
+        full_swimming_spot_data = []
+
+        for swimming_spot in swimming_spots:
+            # get properties and add custom properties with prefix to avoid conflicts with original properties,
+            properties = swimming_spot.get("properties")
+            if properties is None:
+                properties = {}
+            elif not isinstance(properties, dict):
+                raise ValueError("Swimming spot properties must be an object or null")
+            custom_properties = self.get_custom_properties(properties)
+            new_properties = {**properties, **custom_properties}
+
+            # TODO: When out of MVP stage: implement a way to store all available properties in a database,
+            # so that filters can be made on them and properties for the frontend can be selected.
+            full_swimming_spot_data.append(
+                {
+                    "id": swimming_spot.get("id"),
+                    "type": swimming_spot.get("type"),
+                    "geometry": swimming_spot.get("geometry"),
+                    "properties": new_properties,
+                }
+            )
+        return full_swimming_spot_data
+
     def get_custom_properties(self, properties: Dict[str, Any]) -> Dict[str, Any]:
         """
         Returns a dictionary of custom properties for a swimming spot, using a prefix to avoid conflicts.
