@@ -1,26 +1,28 @@
 from django.db import migrations, models
 
-DATASET_LABELS = ("toilets", "taps")
-
 
 def create_default_alert_configs(apps, schema_editor):
+    from contact.services.map_data_sync import DEFAULT_DATASETS
+
     alert_config = apps.get_model("contact", "MapDatasetAlertConfig")
     alert_config.objects.using(schema_editor.connection.alias).bulk_create(
         [
             alert_config(
-                dataset_label=label,
+                dataset_label=dataset.label,
                 alerting_enabled=True,
                 alert_days=7,
             )
-            for label in DATASET_LABELS
+            for dataset in DEFAULT_DATASETS
         ]
     )
 
 
 def remove_default_alert_configs(apps, schema_editor):
+    from contact.services.map_data_sync import DEFAULT_DATASETS
+
     alert_config = apps.get_model("contact", "MapDatasetAlertConfig")
     alert_config.objects.using(schema_editor.connection.alias).filter(
-        dataset_label__in=DATASET_LABELS
+        dataset_label__in=[dataset.label for dataset in DEFAULT_DATASETS]
     ).delete()
 
 

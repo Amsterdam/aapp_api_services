@@ -17,3 +17,8 @@ by default and uses a seven-day age threshold unless configured otherwise.
 Disabling alerting suppresses only stale-data alerts; synchronization failures
 are still logged. Datasets without an alert settings row use the default enabled,
 seven-day behavior.
+
+Admin dataset selection is limited to the supported datasets in `DEFAULT_DATASETS`.
+The initial migration creates enabled, seven-day settings for that same list;
+adding a supported dataset later requires an admin settings row only to customize
+its alert behavior. Admin edits take effect on the next stale-data check.
