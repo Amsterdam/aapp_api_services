@@ -3,7 +3,7 @@ name: Technical Refinement
 description: "Collaboratively refine Amsterdam App Backend Jira tickets: scope, acceptance criteria, points, and move agreed tickets from refinement backlog to To Do."
 argument-hint: "Start a refinement session, select a Jira ticket, or continue refining the current ticket."
 target: vscode
-tools: ['vscode/askQuestions', 'read', 'search', 'com.atlassian/atlassian-mcp-server/*']
+tools: ['vscode/askQuestions', 'read', 'search', 'com.atlassian/atlassian-mcp-server/*', 'atlassian/*']
 user-invocable: true
 disable-model-invocation: true
 ---

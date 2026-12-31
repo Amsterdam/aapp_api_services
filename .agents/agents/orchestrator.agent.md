@@ -1,7 +1,7 @@
 ---
 name: Orchestrator
 description: "Coordinate ticket-backed delivery with complexity-based planning and testing, then open a verified GitHub PR when readiness gates pass."
-tools: ['read', 'search', 'edit', 'execute', 'agent', 'todo', 'vscode/askQuestions', 'com.atlassian/atlassian-mcp-server/getJiraIssue', 'com.atlassian/atlassian-mcp-server/discover', 'com.atlassian/atlassian-mcp-server/executeRead']
+tools: ['read', 'search', 'edit', 'execute', 'agent', 'todo', 'vscode/askQuestions', 'com.atlassian/atlassian-mcp-server/getJiraIssue', 'com.atlassian/atlassian-mcp-server/discover', 'com.atlassian/atlassian-mcp-server/executeRead', 'atlassian/getJiraIssue', 'atlassian/discover', 'atlassian/executeRead']
 agents: [Story Plan, Developer, Tester]
 argument-hint: "Describe the work item or user story, desired outcome, constraints, priority, and acceptance direction."
 ---
