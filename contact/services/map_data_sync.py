@@ -7,13 +7,18 @@ from typing import Callable
 from django.db import transaction
 from django.utils import timezone
 
-from contact.models import MapDatasetSyncState, MapMarker
+from contact.models import (
+    DEFAULT_MAP_DATASET_ALERT_DAYS,
+    MapDatasetAlertConfig,
+    MapDatasetSyncState,
+    MapMarker,
+)
 from contact.services.taps import TapService
 from contact.services.toilets import ToiletService
 
 logger = logging.getLogger(__name__)
 
-STALE_AFTER = timedelta(days=7)
+MARKER_DELETION_DELAY = timedelta(days=7)
 _GEOMETRY_COORDINATE_DEPTHS = {
     "Point": 0,
     "MultiPoint": 1,
@@ -224,7 +229,7 @@ def _apply_dataset(
         MapMarker.objects.filter(
             dataset_label=dataset.label,
             deleted=False,
-            updated_at__lte=sync_time - STALE_AFTER,
+            updated_at__lte=sync_time - MARKER_DELETION_DELAY,
         ).update(deleted=True)
         sync_state.last_successful_sync = sync_time
         sync_state.save(update_fields=["last_successful_sync"])
@@ -233,17 +238,32 @@ def _apply_dataset(
 def _log_stale_datasets(
     datasets: tuple[DatasetConfig, ...] | list[DatasetConfig], sync_time: datetime
 ) -> None:
-    stale_before = sync_time - STALE_AFTER
-    for dataset in datasets:
-        last_successful_sync = (
-            MapDatasetSyncState.objects.filter(dataset_label=dataset.label)
-            .values_list("last_successful_sync", flat=True)
-            .first()
-        )
+    dataset_labels = [dataset.label for dataset in datasets]
+    alert_configs = MapDatasetAlertConfig.objects.filter(
+        dataset_label__in=dataset_labels
+    ).in_bulk(field_name="dataset_label")
+    last_successful_syncs = dict(
+        MapDatasetSyncState.objects.filter(
+            dataset_label__in=dataset_labels
+        ).values_list("dataset_label", "last_successful_sync")
+    )
 
-        if last_successful_sync is None or last_successful_sync < stale_before:
+    for dataset in datasets:
+        config = alert_configs.get(dataset.label)
+        if config is not None and not config.alerting_enabled:
+            continue
+
+        alert_days = (
+            config.alert_days if config is not None else DEFAULT_MAP_DATASET_ALERT_DAYS
+        )
+        last_successful_sync = last_successful_syncs.get(dataset.label)
+
+        if last_successful_sync is None or last_successful_sync < (
+            sync_time - timedelta(days=alert_days)
+        ):
+            age_description = "a week" if alert_days == 7 else f"{alert_days} days"
             logger.error(
-                "No successful update for configured map dataset in over a week",
+                f"No successful update for configured map dataset in over {age_description}",
                 extra={
                     "dataset": dataset.label,
                     "last_successful_sync": last_successful_sync,

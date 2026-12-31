@@ -2,6 +2,8 @@ from django.core.exceptions import ValidationError
 from django.db import models
 from django.utils import timezone
 
+DEFAULT_MAP_DATASET_ALERT_DAYS = 7
+
 
 class WeekDay(models.IntegerChoices):
     SUNDAY = 0, "Zondag"
@@ -161,3 +163,14 @@ class MapDatasetSyncState(models.Model):
 
     dataset_label = models.CharField(max_length=100, unique=True)
     last_successful_sync = models.DateTimeField(null=True, blank=True)
+
+
+class MapDatasetAlertConfig(models.Model):
+    """Stores the stale-data alert settings for one map dataset."""
+
+    dataset_label = models.CharField(max_length=100, unique=True)
+    alerting_enabled = models.BooleanField(default=True)
+    alert_days = models.PositiveIntegerField(default=DEFAULT_MAP_DATASET_ALERT_DAYS)
+
+    def __str__(self):
+        return self.dataset_label

@@ -4,7 +4,7 @@ from unittest.mock import Mock, patch
 from django.test import TestCase
 from django.utils import timezone
 
-from contact.models import MapDatasetSyncState, MapMarker
+from contact.models import MapDatasetAlertConfig, MapDatasetSyncState, MapMarker
 from contact.services.map_data_sync import (
     DEFAULT_DATASETS,
     DatasetConfig,
@@ -71,6 +71,9 @@ class MapDataSyncTest(TestCase):
 
     def test_marks_only_absent_markers_at_least_one_week_old_deleted(self):
         now = timezone.now()
+        MapDatasetAlertConfig.objects.update_or_create(
+            dataset_label="toilets", defaults={"alert_days": 30}
+        )
         old = MapMarker.objects.create(
             dataset_label="toilets",
             source_id="old",
@@ -95,6 +98,82 @@ class MapDataSyncTest(TestCase):
         self.assertTrue(old.deleted)
         self.assertFalse(recent.deleted)
         self.assertTrue(MapMarker.objects.filter(pk=old.pk).exists())
+
+    def test_default_alert_configuration_uses_seven_day_threshold(self):
+        now = timezone.now()
+        config = MapDatasetAlertConfig.objects.create(dataset_label="stale")
+        MapDatasetSyncState.objects.create(
+            dataset_label="stale", last_successful_sync=now - timedelta(days=8)
+        )
+        stale_dataset = DatasetConfig(
+            "stale",
+            "https://example.test/stale",
+            Mock(side_effect=ValueError("offline")),
+        )
+
+        self.assertTrue(config.alerting_enabled)
+        self.assertEqual(config.alert_days, 7)
+        with self.assertLogs("contact.services.map_data_sync", level="ERROR") as logs:
+            sync_map_data([stale_dataset], now=now)
+
+        self.assertTrue(
+            any("No successful update" in record.message for record in logs.records)
+        )
+
+    def test_custom_alert_days_are_read_on_each_check(self):
+        now = timezone.now()
+        config = MapDatasetAlertConfig.objects.create(
+            dataset_label="custom", alert_days=14
+        )
+        MapDatasetSyncState.objects.create(
+            dataset_label="custom", last_successful_sync=now - timedelta(days=10)
+        )
+        stale_dataset = DatasetConfig(
+            "custom",
+            "https://example.test/custom",
+            Mock(side_effect=ValueError("offline")),
+        )
+
+        with self.assertLogs("contact.services.map_data_sync", level="ERROR") as logs:
+            sync_map_data([stale_dataset], now=now)
+        self.assertFalse(
+            any("No successful update" in record.message for record in logs.records)
+        )
+
+        config.alert_days = 9
+        config.save(update_fields=["alert_days"])
+        with self.assertLogs("contact.services.map_data_sync", level="ERROR") as logs:
+            sync_map_data([stale_dataset], now=now)
+        self.assertTrue(
+            any("No successful update" in record.message for record in logs.records)
+        )
+
+    def test_disabled_alerting_suppresses_stale_and_never_synced_alerts(self):
+        now = timezone.now()
+        MapDatasetAlertConfig.objects.create(
+            dataset_label="stale", alerting_enabled=False
+        )
+        MapDatasetAlertConfig.objects.create(
+            dataset_label="never", alerting_enabled=False
+        )
+        MapDatasetSyncState.objects.create(
+            dataset_label="stale", last_successful_sync=now - timedelta(days=30)
+        )
+        datasets = [
+            DatasetConfig(
+                label,
+                f"https://example.test/{label}",
+                Mock(side_effect=ValueError("offline")),
+            )
+            for label in ("stale", "never")
+        ]
+
+        with self.assertLogs("contact.services.map_data_sync", level="ERROR") as logs:
+            sync_map_data(datasets, now=now)
+
+        self.assertFalse(
+            any("No successful update" in record.message for record in logs.records)
+        )
 
     def test_empty_collection_is_a_successful_sync_and_cleans_old_records(self):
         now = timezone.now()

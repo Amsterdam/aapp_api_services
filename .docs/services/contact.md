@@ -7,7 +7,13 @@ toilet dataset; an external scheduler is responsible for invoking it daily.
 Each configured dataset is fetched and validated as a complete GeoJSON
 FeatureCollection before its stored markers are changed. Successful updates
 refresh marker timestamps and restore reappearing markers. Markers absent for at
-least a week are soft-deleted, never physically removed. Dataset writes, cleanup,
-and their last-success timestamp are committed together, so one dataset failure
-does not undo another dataset's sync. Errors are logged per dataset, including
-datasets whose last successful update is over a week old.
+least a week are soft-deleted, never physically removed. This cleanup delay is
+independent of stale-data alert timing. Dataset writes, cleanup, and their
+last-success timestamp are committed together, so one dataset failure does not
+undo another dataset's sync.
+
+Stale-data alerts are configured per dataset in Django admin. Alerting is enabled
+by default and uses a seven-day age threshold unless configured otherwise.
+Disabling alerting suppresses only stale-data alerts; synchronization failures
+are still logged. Datasets without an alert settings row use the default enabled,
+seven-day behavior.
