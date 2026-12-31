@@ -6,7 +6,6 @@ from contact.services.map_data_sync import DEFAULT_DATASETS
 
 class MapDatasetAlertConfigAdmin(admin.ModelAdmin):
     list_display = ["dataset_label", "alerting_enabled", "alert_days"]
-    list_editable = ["alerting_enabled", "alert_days"]
     search_fields = ["dataset_label"]
 
     def formfield_for_dbfield(self, db_field, request, **kwargs):
