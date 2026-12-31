@@ -19,6 +19,7 @@ are still logged. Datasets without an alert settings row use the default enabled
 seven-day behavior.
 
 Admin dataset selection is limited to the supported datasets in `DEFAULT_DATASETS`.
-The initial migration creates enabled, seven-day settings for that same list;
-adding a supported dataset later requires an admin settings row only to customize
-its alert behavior. Admin edits take effect on the next stale-data check.
+The alert-settings migration creates the configuration table without adding rows.
+Datasets without a settings row retain the default enabled, seven-day behavior;
+create a row in admin only to customize a supported dataset's alert behavior.
+Admin edits take effect on the next stale-data check.

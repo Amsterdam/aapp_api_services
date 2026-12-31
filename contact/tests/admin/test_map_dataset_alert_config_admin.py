@@ -44,7 +44,7 @@ class MapDatasetAlertConfigAdminTest(TestCase):
         self.assertIn("dataset_label", form.errors)
 
     def test_admin_can_edit_supported_dataset_alert_settings(self):
-        config = MapDatasetAlertConfig.objects.get(
+        config = MapDatasetAlertConfig.objects.create(
             dataset_label=DEFAULT_DATASETS[0].label
         )
         registered_admin = admin.site._registry[MapDatasetAlertConfig]
